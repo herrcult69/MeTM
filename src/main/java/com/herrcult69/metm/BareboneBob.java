@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
 
-public class Bob {
+public class BareboneBob {
     private static final String TAG = "Bob";
 
     public static void main(String[] args) throws IOException {
@@ -21,7 +21,7 @@ public class Bob {
             // once this process finally exits and the stale listener closes. Closing here
             // makes a second connector fail fast and cleanly (Connection refused) instead.
             server.close();
-            Peer.chat(TAG, socket, "Alice");
+            BarebonePeer.chat(TAG, socket, "Alice");
         }
     }
 }

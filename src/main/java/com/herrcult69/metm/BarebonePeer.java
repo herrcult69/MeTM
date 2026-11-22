@@ -15,10 +15,10 @@ import java.net.Socket;
  *   0 = clean close (EOF END) - do not reconnect
  *   2 = dropped connection / I/O error - the wrapper SHOULD reconnect
  */
-final class Peer {
+final class BarebonePeer {
     static final String END = "EOF END";
 
-    private Peer() {
+    private BarebonePeer() {
     }
 
     /** @param peerName the role this side is always talking to ("Bob" or "Alice") */

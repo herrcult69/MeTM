@@ -126,7 +126,7 @@ sudo iptables -t nat -A PREROUTING -p tcp -d 192.168.0.152 --dport 9000 -j REDIR
 
 **Terminal 4 — start the relay:**
 ```
-java -cp target/classes com.herrcult69.metm.Trudy 6000 192.168.0.152 9000
+java -cp target/classes com.herrcult69.metm.BareboneTrudy 6000 192.168.0.152 9000
 ```
 
 **Now** start Bob (`.\run-bob.ps1`), then Alice (`.\run-alice.ps1`). Their
@@ -162,7 +162,113 @@ Suggested demo order: let a few real messages pass through untouched first
 (prove the relay genuinely works), then `/replace` one word live, then
 `/toalice` an unprompted forged line to show outright fabrication.
 
-### 2.4 Teardown — do this before anyone else uses the network
+### 2.4 Stage 2 (Encrypted): run the fix against the same attack
+
+Same attack infrastructure as 2.2 (ARP spoof + redirect + `BareboneTrudy`,
+brought up first, unmodified), but run `EncryptedAlice`/`EncryptedBob`
+instead of `BareboneAlice`/`BareboneBob` — both given the same passphrase:
+
+- Bob's laptop: `java -cp target\classes com.herrcult69.metm.EncryptedBob 9000 <passphrase>`
+- Alice's machine: `java -cp target\classes com.herrcult69.metm.EncryptedAlice 192.168.0.152 9000 <passphrase>`
+
+(Omit `<passphrase>` on both to use the built-in demo default — fine for a
+test run, but say so out loud in the defense: it's a stand-in for "the key
+was already shared safely," not a real secret.)
+
+Trudy's console shows the same connection messages as before, but every
+relayed line is now unreadable Base64 — she's relaying ciphertext she can't
+read. Try the same commands from 2.3 and watch them fail:
+
+| Command | What happens now |
+|---|---|
+| `/replace a=b` | the edited ciphertext fails Base64/HMAC validation on arrival — the receiving side logs `*** TAMPER DETECTED ***` and drops the line instead of showing a tampered message |
+| `/drop <word>` | Trudy can only match against ciphertext now, so she can no longer reliably target a specific plaintext phrase |
+| `/toalice <msg>` / `/tobob <msg>` | rejected the same way — Trudy can't forge a line that passes HMAC verification without the shared key |
+
+Full design rationale (why AES + HMAC as two separate primitives, why the
+shared passphrase is a deliberate scope boundary, and why `BareboneTrudy.java`
+needs zero code changes for any of this): `IMPLEMENTATION.md` sections 10–11.
+
+### 2.5 Stage 3 (Kex): honest RSA key exchange, and Trudy's MitM on it
+
+No shared passphrase this time — `KexAlice`/`KexBob` agree a session key over
+the wire itself via RSA (see DESIGN.md, "Stage 3 - Kex", for the full wire
+protocol). Run them directly, no attack infra needed, to see the handshake:
+
+- Bob's laptop: `java -cp target\classes com.herrcult69.metm.KexBob 9000`
+- Alice's machine: `java -cp target\classes com.herrcult69.metm.KexAlice 192.168.0.152 9000`
+
+To see Trudy defeat it, bring up the same ARP spoof + redirect infra as 2.2,
+but start `KexTrudy` instead of `BareboneTrudy`:
+
+```
+java -cp target/classes com.herrcult69.metm.KexTrudy 6000 192.168.0.152 9000
+```
+
+Then start Bob and Alice as `KexBob` / `KexAlice`. Both sides log "key
+exchange complete" and believe they have a secure channel — but Trudy
+substituted her own public key on both legs during the exchange, so she
+holds two separate session keys and can read and rewrite every line in
+either direction with `/replace`, `/drop`, `/toalice`, `/tobob` (same
+semantics as 2.3, now operating on plaintext she actually decrypted instead
+of guessed ciphertext).
+
+### 2.6 Stage 4 (TotalFix): CA certificates close the gap
+
+Generate identities once, from the project root (writes to `certs/`, which is
+`.gitignore`d — never commit it, it holds private keys):
+
+```
+java -cp target/classes com.herrcult69.metm.CertAuthority
+```
+
+Run the honest version directly, no attack infra needed:
+
+- Bob's laptop: `java -cp target\classes com.herrcult69.metm.TotalFixBob 9000`
+- Alice's machine: `java -cp target\classes com.herrcult69.metm.TotalFixAlice 192.168.0.152 9000`
+
+(Both default to loading from `./certs`; pass a third argument to point at a
+different directory, e.g. if `certs/` isn't shared between Alice's and Bob's
+machines, copy it to both first.)
+
+To see Trudy fail against it, bring up the same ARP spoof + redirect infra as
+2.2, but start `KexTrudy` (same class as 2.5 — no new attacker needed):
+
+```
+java -cp target/classes com.herrcult69.metm.KexTrudy 6000 192.168.0.152 9000
+```
+
+Then start Bob and Alice as `TotalFixBob` / `TotalFixAlice`. Trudy intercepts
+Alice's real certificate, forges one claiming to be "Bob" (signed with a key
+she just generated — she has no CA private key to sign it with for real), and
+sends it. Alice's console shows:
+```
+*** CERT CHECK FAILED *** peer's certificate for "Bob" does not verify against the CA
+aborting - refusing to continue without a certificate we can verify
+```
+and Trudy's console confirms the attack was blocked. This is the payoff: the
+same substitution technique that fully compromised Stage 3 is rejected before
+either side ever agrees on a key.
+
+### 2.7 One-click launchers for each act
+
+`demo-act1.ps1` / `demo-act2.ps1` / `demo-act3.ps1` (project root) each open three
+PowerShell windows in order — Bob, Trudy, Alice — titled by role, with a 1-second
+gap between launches so Bob and Trudy are listening before Alice dials. They run
+everything locally over loopback (no ARP spoof / `iptables` infra needed — that's
+only for the physical-network version in 2.1–2.6):
+
+| Script | Launches | What it shows |
+|---|---|---|
+| `.\demo-act1.ps1` | `KexBob` + `BareboneTrudy` (passive relay) + `KexAlice` | Trudy relays Kex-protected chat but only sees ciphertext |
+| `.\demo-act2.ps1` | `KexBob` + `KexTrudy` (key-swapping MitM) + `KexAlice` | Trudy fully compromises the channel — both sides think it's secure |
+| `.\demo-act3.ps1` | `TotalFixBob` + `KexTrudy` (same attacker) + `TotalFixAlice` | the identical attack is rejected — `*** CERT CHECK FAILED ***` |
+
+`demo-act3.ps1` generates `certs/` via `CertAuthority` automatically on first run if
+it doesn't already exist. All three accept `-BobIp`, `-BobPort`, `-TrudyPort`
+(and `-CertDir` for act 3) to override the loopback defaults.
+
+### 2.8 Teardown — do this before anyone else uses the network
 
 On the Kali VM:
 ```

@@ -4,7 +4,12 @@ Man-in-the-middle demo using plain Java sockets (Alice -> Trudy -> Bob). Standar
 
 ```
 pom.xml
-src/main/java/com/herrcult69/metm/{Alice,Bob,Trudy}.java   (package com.herrcult69.metm)
+src/main/java/com/herrcult69/metm/{BareboneAlice,BareboneBob,BareboneTrudy,BarebonePeer}.java
+src/main/java/com/herrcult69/metm/{EncryptedAlice,EncryptedBob,EncryptedPeer}.java   (package com.herrcult69.metm)
+
+Classes are named by demo stage (Barebone = plaintext, Encrypted = AES+HMAC, and later
+Kex / TotalFix stages), not by role alone - see implementation-plan.md for the staged
+upgrade ladder.
 ```
 
 Ports: Alice -> Trudy on 9000, Trudy -> Bob on 9002. Java release 11 (see `pom.xml`'s
@@ -22,7 +27,7 @@ MSYS_NO_PATHCONV=1 wsl -d Ubuntu-Restored -- bash -lc 'cd /mnt/p/AntiGravity/Fin
    (`wsl --cd` with a Windows path fails; `cd /mnt/p/...` inside `bash -lc` works. Output of `wsl -l` is UTF-16; pipe through `tr -d '\0'`.)
 3. Success = `target/metm-1.0-SNAPSHOT.jar` and `target/classes/com/herrcult69/metm/*.class` exist.
 4. Run (each in its own terminal, in this order):
-   `java -cp target/classes com.herrcult69.metm.Bob`, then `...Trudy`, then `...Alice`.
+   `java -cp target/classes com.herrcult69.metm.BareboneBob`, then `...BareboneTrudy`, then `...BareboneAlice`.
 
 ## Conventions
 

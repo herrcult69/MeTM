@@ -4,7 +4,12 @@ import java.io.IOException;
 import java.net.ConnectException;
 import java.net.Socket;
 
-public class Alice {
+/**
+ * Stage 3 (Kex), Alice's side: dials Bob as before, but chats over {@link KexPeer} as the
+ * initiator - Alice speaks first in the RSA key exchange. No passphrase needed; the session
+ * key is agreed over the wire. See DESIGN.md, "Stage 3 - Kex".
+ */
+public class KexAlice {
     private static final String TAG = "Alice";
 
     public static void main(String[] args) throws IOException {
@@ -13,7 +18,7 @@ public class Alice {
 
         Log.info(TAG, "dialing Bob at " + host + ":" + port + " ...");
         try (Socket socket = new Socket(host, port)) {
-            Peer.chat(TAG, socket, "Bob");
+            KexPeer.chat(TAG, socket, "Bob", true);
         } catch (ConnectException e) {
             Log.error(TAG, "cannot reach " + host + ":" + port + " (" + e.getMessage() + ")");
             System.exit(2);

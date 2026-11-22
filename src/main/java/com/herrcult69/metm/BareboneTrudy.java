@@ -8,7 +8,7 @@ import java.net.ConnectException;
 import java.net.ServerSocket;
 import java.net.Socket;
 
-public class Trudy {
+public class BareboneTrudy {
     private static final String TAG = "Trudy";
     private static final String END = "EOF END";
 
@@ -16,6 +16,16 @@ public class Trudy {
     private static volatile String findText = null;      // /replace a=b
     private static volatile String replaceText = null;
     private static volatile String dropText = null;      // /drop xyz
+    private static volatile boolean bitflipNext = false; // /bitflip
+
+    // Last line pump() saw in each direction, for /replay. Against BarebonePeer (plaintext)
+    // this just re-sends a line Bob/Alice already saw. The interesting case is running this
+    // same unmodified class against EncryptedAlice/EncryptedBob instead: the replayed line is
+    // still valid ciphertext+HMAC (Trudy never touched it), so it decrypts and displays again
+    // with no "*** TAMPER DETECTED ***" - proving AES+HMAC alone doesn't stop a replay, because
+    // there's no sequence number in the authenticated payload (see implementation-plan.md Step 2).
+    private static volatile String lastAliceToBob = null;
+    private static volatile String lastBobToAlice = null;
 
     public static void main(String[] args) throws IOException {
         int listenPort = args.length > 0 ? Integer.parseInt(args[0]) : 6000;   // iptables REDIRECTs here
@@ -36,8 +46,8 @@ public class Trudy {
             BufferedReader fromBob   = new BufferedReader(new InputStreamReader(bob.getInputStream()));
 
             // Two independent directions, because either side may speak at any time.
-            Thread a2b = new Thread(() -> pump("Alice->Bob", fromAlice, toBob), "a2b");
-            Thread b2a = new Thread(() -> pump("Bob->Alice", fromBob, toAlice), "b2a");
+            Thread a2b = new Thread(() -> pump("Alice->Bob", fromAlice, toBob, true), "a2b");
+            Thread b2a = new Thread(() -> pump("Bob->Alice", fromBob, toAlice, false), "b2a");
             a2b.setDaemon(true);
             b2a.setDaemon(true);
             a2b.start();
@@ -72,8 +82,9 @@ public class Trudy {
         }
     }
 
-    /** Relay one direction. 'peerOut' is the far side we forward to. */
-    private static void pump(String dir, BufferedReader in, PrintWriter peerOut) {
+    /** Relay one direction. 'peerOut' is the far side we forward to. 'aliceToBob' says which
+     *  of lastAliceToBob/lastBobToAlice this direction's captures should be stored in, for /replay. */
+    private static void pump(String dir, BufferedReader in, PrintWriter peerOut, boolean aliceToBob) {
         try {
             String line;
             while ((line = in.readLine()) != null) {
@@ -95,6 +106,28 @@ public class Trudy {
                 } else {
                     Log.info(TAG, dir + ": " + line);
                 }
+
+                // BITFLIP (one-shot, /bitflip): flips the low bit of the first character of
+                // the line before forwarding. Against BarebonePeer this just corrupts the
+                // text visibly. Against EncryptedAlice/EncryptedBob (run this same class
+                // unmodified between them) the line is Base64 ciphertext+HMAC: flipping any
+                // bit changes the decoded bytes, the HMAC check on the far side fails, and
+                // the receiver logs "*** TAMPER DETECTED ***" and drops the line instead of
+                // displaying it - proof the MAC is doing its job (implementation-plan.md Step 1).
+                if (bitflipNext && !out.isEmpty()) {
+                    char[] chars = out.toCharArray();
+                    chars[0] = (char) (chars[0] ^ 1);
+                    out = new String(chars);
+                    bitflipNext = false;
+                    Log.info(TAG, dir + ": BITFLIPPED first char before forwarding");
+                }
+
+                if (aliceToBob) {
+                    lastAliceToBob = out;
+                } else {
+                    lastBobToAlice = out;
+                }
+
                 synchronized (peerOut) { peerOut.println(out); }
             }
         } catch (IOException e) {
@@ -137,6 +170,30 @@ public class Trudy {
             } else if (cmd.equals("/nodrop")) {
                 dropText = null;
                 Log.info(TAG, "drop OFF");
+            } else if (cmd.equals("/bitflip")) {
+                // Expected outcome: against EncryptedAlice/EncryptedBob, Bob's (or Alice's)
+                // terminal logs "*** TAMPER DETECTED ***" for the very next line relayed in
+                // either direction, and the message never displays. Against BareboneAlice/
+                // BareboneBob it just shows up corrupted - there's no integrity check to catch it.
+                bitflipNext = true;
+                Log.info(TAG, "bitflip ARMED: will corrupt the next line relayed in either direction");
+            } else if (cmd.equals("/replay")) {
+                // Expected outcome: re-sends whatever Trudy last relayed in each direction.
+                // Against EncryptedAlice/EncryptedBob this is NOT caught - the HMAC was valid
+                // the first time and still is, so the same plaintext is displayed a second
+                // time with no tamper warning. That's the vulnerability Step 2 demonstrates:
+                // AES+HMAC authenticates a message's content, not its freshness.
+                if (lastAliceToBob != null) {
+                    synchronized (toBob) { toBob.println(lastAliceToBob); }
+                    Log.info(TAG, "REPLAYED last Alice->Bob line to Bob");
+                }
+                if (lastBobToAlice != null) {
+                    synchronized (toAlice) { toAlice.println(lastBobToAlice); }
+                    Log.info(TAG, "REPLAYED last Bob->Alice line to Alice");
+                }
+                if (lastAliceToBob == null && lastBobToAlice == null) {
+                    Log.info(TAG, "nothing captured yet to replay");
+                }
             } else if (cmd.equals("/help")) {
                 help();
             } else {
@@ -147,6 +204,6 @@ public class Trudy {
 
     private static void help() {
         Log.info(TAG, "commands: /toalice <msg>  /tobob <msg>  /replace a=b  "
-                + "/noreplace  /drop x  /nodrop  /help");
+                + "/noreplace  /drop x  /nodrop  /bitflip  /replay  /help");
     }
 }
