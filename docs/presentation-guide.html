@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presentation Guide | MeTM</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --card: #ffffff; --text: #1d1d1f; --muted: #64646a;
+    --line: #dcdcd8; --accent: #2f5bd3; --ok: #1f8a4c; --bad: #c0392b;
+    --warn: #a86b10; --code-bg: #efefec; --code-ink: #1d1d1f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141519; --card: #1d1e24; --text: #ececf1; --muted: #9b9ba6;
+      --line: #33343c; --accent: #7c9cf5; --ok: #4cc27f; --bad: #ff7b6b;
+      --warn: #e7a84a; --code-bg: #101116; --code-ink: #ececf1;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #141519; --card: #1d1e24; --text: #ececf1; --muted: #9b9ba6;
+    --line: #33343c; --accent: #7c9cf5; --ok: #4cc27f; --bad: #ff7b6b;
+    --warn: #e7a84a; --code-bg: #101116; --code-ink: #ececf1;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6; padding: 16px;
+  }
+  main { max-width: 860px; margin: 0 auto 64px; }
+  header.hero {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 24px; margin-bottom: 20px;
+  }
+  header.hero .eyebrow { color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; }
+  header.hero h1 { margin: 6px 0 4px; font-size: 1.8rem; }
+  header.hero p.sub { color: var(--muted); margin: 0; }
+  section {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 20px 24px; margin-bottom: 16px;
+  }
+  section h2 { margin-top: 0; font-size: 1.2rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  ul, ol { padding-left: 1.3em; }
+  .qa { margin-bottom: 14px; }
+  .qa .q { font-weight: 600; }
+  .qa .a { color: var(--muted); margin: 4px 0 0; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="eyebrow">Backstage reference</div>
+    <h1>Presentation Guide</h1>
+    <p class="sub">More detail than fits on a slide. Not a copy of the deck — the thing the
+      team reads beforehand and keeps open during Q&amp;A.</p>
+  </header>
+
+  <section>
+    <h2>1. Assignment requirements checklist</h2>
+    <p>Pulled from <a href="REQUIREMENTS_MAP.md">REQUIREMENTS_MAP.md</a> — check that file for
+      the full table and code/demo/slide references.</p>
+    <ul>
+      <li>Define and build an actual client/server chat protocol</li>
+      <li>Demonstrate a MITM attack</li>
+      <li>Demonstrate a cryptographic defense</li>
+      <li>Demonstrate the defense's own limit (handshake MITM)</li>
+      <li>Demonstrate a complete fix (CA certificates)</li>
+      <li>Name remaining limitations</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>2. Running order</h2>
+    <p>Mirrors the deck, start to finish:</p>
+    <ol>
+      <li><strong>Baseline</strong> — plaintext chat, real ARP-spoof walkthrough (<a href="acts/00-baseline.html">Act 0</a>)</li>
+      <li><strong>Act 1</strong> — honest key exchange vs. a passive relay (<a href="acts/01-act1-crypto.html">page</a>)</li>
+      <li><strong>Act 2</strong> — the core demo: handshake MitM, full compromise (<a href="acts/02-act2-mitm.html">page</a>)</li>
+      <li><strong>Act 3</strong> — CA certificates close the gap (<a href="acts/03-act3-ca.html">page</a>)</li>
+      <li><strong>Epilogue</strong> — residual limitations, where trust ended up (<a href="story/love-story.md">story epilogue</a>)</li>
+      <li><strong>Summary</strong> — recap the ladder, take questions</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>3. Team roles &amp; timing</h2>
+    <p>Reuse the "who presents what" breakdown from the slide deck here — roughly two minutes per
+      concept block. Suggested shape if the deck doesn't already fix this:</p>
+    <table>
+      <tr><th>Block</th><th>Covers</th><th>~Time</th></tr>
+      <tr><td>Baseline + ARP spoof</td><td>The vulnerability, the live attack</td><td>2–3 min</td></tr>
+      <tr><td>Crypto fix (Act 1)</td><td>AES+HMAC, RSA handshake</td><td>2 min</td></tr>
+      <tr><td>Handshake MitM (Act 2)</td><td>The core demo</td><td>2–3 min</td></tr>
+      <tr><td>CA fix (Act 3)</td><td>Certificates, the payoff</td><td>2 min</td></tr>
+      <tr><td>Limitations + Q&amp;A</td><td>Replay, CA trust, forward secrecy</td><td>remaining time</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>4. Demo-day risk checklist</h2>
+    <ul>
+      <li>Launch order is always Bob, then Trudy, then Alice — rehearse it enough that no one
+        has to think about it live.</li>
+      <li><code>ip_forward</code> and <code>rp_filter</code> are set to 1/0 correctly on the
+        Kali VM before the ARP-spoof segment, and turned back off afterward
+        (see the teardown steps in <a href="acts/00-baseline.html">Act 0</a> / the README).</li>
+      <li>Static ARP reservations are set on the router for Alice, Bob, and Trudy so nothing's
+        IP shifts mid-demo.</li>
+      <li>Have a fallback recording of each act ready in case live networking misbehaves on
+        the day.</li>
+      <li><code>certs/</code> exists before Act 3 starts — generate it ahead of time with
+        <code>CertAuthority</code> rather than relying on the auto-generate-on-first-run path
+        during the actual presentation.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>5. Anticipated Q&amp;A</h2>
+    <p>Starting set — keep adding to this as new questions come up in rehearsal.</p>
+
+    <div class="qa">
+      <p class="q">"If Trudy just keeps ARP-spoofing, can a channel ever be established?"</p>
+      <p class="a">No — Act 3 turns silent compromise into loud denial-of-service. Every
+        handshake attempt still fails cert verification as long as she's in the path. Getting her
+        <em>off</em> the path needs network-layer defenses (Dynamic ARP Inspection, port
+        security, 802.1X) — outside this project's scope by design.</p>
+    </div>
+
+    <div class="qa">
+      <p class="q">"Why not just exchange the key manually/out-of-band?"</p>
+      <p class="a">That's literally Stage 2 (<code>EncryptedPeer</code>'s passphrase) — it works,
+        but doesn't scale to strangers who've never met and have no safe side channel. The RSA
+        handshake exists to solve exactly that case.</p>
+    </div>
+
+    <div class="qa">
+      <p class="q">"Is the handshake attack actually hard to pull off?"</p>
+      <p class="a">No — it's the default outcome of already being MITM'd from Act 0 onward.
+        There's no narrow timing window; if she's relaying everything, she's relaying the
+        handshake too.</p>
+    </div>
+
+    <div class="qa">
+      <p class="q">"What if the session key never changes?"</p>
+      <p class="a">Two real issues: no forward secrecy (RSA key transport means a later
+        private-key compromise decrypts <em>past</em> recorded sessions — unlike ephemeral
+        DH/TLS) and replay (no sequence number in the HMAC'd data, so a captured valid line can
+        be resent and still verifies).</p>
+    </div>
+
+    <div class="qa">
+      <p class="q">"Did you solve authentication?"</p>
+      <p class="a">Yes, in Act 3 — but by concentrating trust in the CA's private key rather than
+        eliminating the trust problem. Exactly how TLS root CAs work.</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

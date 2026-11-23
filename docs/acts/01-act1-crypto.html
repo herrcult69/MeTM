@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Act 1 — The Lockbox | MeTM</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --card: #ffffff; --text: #1d1d1f; --muted: #64646a;
+    --line: #dcdcd8; --accent: #2f5bd3; --ok: #1f8a4c; --bad: #c0392b;
+    --warn: #a86b10; --code-bg: #efefec; --code-ink: #1d1d1f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141519; --card: #1d1e24; --text: #ececf1; --muted: #9b9ba6;
+      --line: #33343c; --accent: #7c9cf5; --ok: #4cc27f; --bad: #ff7b6b;
+      --warn: #e7a84a; --code-bg: #101116; --code-ink: #ececf1;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #141519; --card: #1d1e24; --text: #ececf1; --muted: #9b9ba6;
+    --line: #33343c; --accent: #7c9cf5; --ok: #4cc27f; --bad: #ff7b6b;
+    --warn: #e7a84a; --code-bg: #101116; --code-ink: #ececf1;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6; padding: 16px;
+  }
+  main { max-width: 820px; margin: 0 auto 64px; }
+  nav.actnav {
+    display: flex; justify-content: space-between; gap: 12px; max-width: 820px;
+    margin: 0 auto 20px; font-size: 0.95rem;
+  }
+  nav.actnav a {
+    color: var(--accent); text-decoration: none; padding: 6px 10px;
+    border: 1px solid var(--line); border-radius: 6px; background: var(--card);
+  }
+  nav.actnav a:hover { text-decoration: underline; }
+  header.hero {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 24px; margin-bottom: 20px;
+  }
+  header.hero .eyebrow { color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; }
+  header.hero h1 { margin: 6px 0 4px; font-size: 1.8rem; }
+  header.hero p.sub { color: var(--muted); margin: 0; }
+  section {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 20px 24px; margin-bottom: 16px;
+  }
+  section h2 {
+    margin-top: 0; font-size: 1.15rem; display: flex; align-items: center; gap: 8px;
+  }
+  section h2 .num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border-radius: 50%; background: var(--accent);
+    color: #fff; font-size: 0.85rem; flex-shrink: 0;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-ink); padding: 14px 16px;
+    border-radius: 8px; overflow-x: auto; font-size: 0.85rem; line-height: 1.5;
+  }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+  .tag.bad { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+  .tag.warn { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+  .tag.ok { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+  .lesson {
+    font-style: italic; font-size: 1.05rem; border-left: 3px solid var(--accent);
+    padding-left: 14px; margin: 0;
+  }
+  dl { margin: 0; }
+  dt { font-weight: 600; margin-top: 10px; }
+  dd { margin: 2px 0 0 0; color: var(--muted); }
+  ul { padding-left: 1.2em; }
+</style>
+</head>
+<body>
+<nav class="actnav">
+  <a href="00-baseline.html">&larr; Baseline</a>
+  <a href="02-act2-mitm.html">Act 2: Two Faces &rarr;</a>
+</nav>
+<main>
+  <header class="hero">
+    <div class="eyebrow">Act 1 &middot; Stage 3 — Kex</div>
+    <h1>The Lockbox</h1>
+    <p class="sub">Every message is sealed and stamped — and the key itself is agreed live,
+      over the same wire Trudy still sits on.</p>
+  </header>
+
+  <section>
+    <h2><span class="num">1</span>What They Did</h2>
+    <p>
+      <code>KexAlice</code>/<code>KexBob</code> chat over <code>KexPeer</code>: every line is
+      AES-256-CBC encrypted, then HMAC-SHA256 authenticated (encrypt-then-MAC) before it touches
+      the socket. The symmetric key behind both comes from a session key <code>K_S</code> agreed
+      through an honest, three-message RSA-2048 handshake run once per connection — each side
+      sends its RSA public key (<code>PUBKEY:</code>), then the initiator generates a random
+      session key and sends it RSA-OAEP-SHA256-encrypted under the responder's public key
+      (<code>SESSKEY:</code>). No hardcoded passphrase, no out-of-band secret.
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="num">2</span>The Vulnerability <span class="tag warn">conditional</span></h2>
+    <p>
+      The handshake itself assumes no one is listening while it happens. Nothing in the protocol
+      says whose public key just arrived on the wire — it's trusted on sight, the instant it's
+      received.
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="num">3</span>The Principle Left Out</h2>
+    <p><strong>Authentication of identity.</strong> Confidentiality and integrity of the chat
+      itself are solid from this point forward — but nothing proves <em>whose</em> key the
+      session was just built on.</p>
+  </section>
+
+  <section>
+    <h2><span class="num">4</span>How It Can Be Attacked</h2>
+    <p>
+      Only if an attacker is already on the wire <em>before</em> the first <code>PUBKEY:</code>
+      line goes out. In this project's story, she already is — nothing evicted Trudy from the
+      link back in Act 0, and ARP spoofing doesn't stop just because the application layer
+      started encrypting.
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="num">5</span>The Attack, With a Small Example</h2>
+    <p>
+      Nothing new happens on this page yet — run Act 1 against the unmodified passive relay
+      (<code>BareboneTrudy</code>, unchanged since Act 0) and the result looks like this. Trudy's
+      console shows only Base64 she can't do anything with:
+    </p>
+    <pre><code>Trudy: relayed 94 bytes (unreadable Base64)
+Trudy: relayed 112 bytes (unreadable Base64)</code></pre>
+    <p>
+      And if she tries to tamper with a line anyway, the receiver flags it instead of displaying
+      a corrupted message:
+    </p>
+    <pre><code>*** TAMPER DETECTED *** rejected a line from Bob that failed authentication</code></pre>
+    <p>
+      The fix works completely — against <em>this</em> attacker. The cliffhanger: Act 2 removes
+      the "no one's listening during the handshake" assumption and gives Trudy a reason to care
+      about those first three lines instead of ignoring them.
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="num">6</span>The Fix</h2>
+    <p>
+      Flagged as the open question rather than closed here — see
+      <a href="02-act2-mitm.html">Act 2</a> for what happens when the attacker stops being passive
+      about the handshake.
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="num">7</span>Knowledge You Need</h2>
+    <dl>
+      <dt>Symmetric vs. asymmetric crypto</dt>
+      <dd>Symmetric (AES) uses one shared key for both encryption and decryption — fast, but the
+        key has to get to both sides somehow. Asymmetric (RSA) uses a public/private key pair,
+        letting anyone encrypt to the public key while only the private key can decrypt.</dd>
+      <dt>Why encryption alone doesn't stop tampering</dt>
+      <dd>CBC mode is malleable — flipping bits in the ciphertext predictably flips bits in the
+        decrypted plaintext (a CBC bit-flipping attack), without needing the key at all. A MAC
+        (HMAC-SHA256 here) is what actually detects tampering, by letting the receiver verify the
+        data wasn't altered since it was authenticated.</dd>
+      <dt>RSA-OAEP, in one sentence</dt>
+      <dd>A padding scheme for RSA encryption that adds randomness and structure so the same
+        plaintext never produces the same ciphertext twice, and so malformed ciphertexts are
+        rejected rather than silently mis-decrypted.</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2><span class="num">8</span>The Lesson</h2>
+    <p class="lesson">"Encryption hides a message. A MAC protects it. Neither one proves who you
+      just agreed on a key with."</p>
+  </section>
+</main>
+<nav class="actnav">
+  <a href="00-baseline.html">&larr; Baseline</a>
+  <a href="02-act2-mitm.html">Act 2: Two Faces &rarr;</a>
+</nav>
+</body>
+</html>

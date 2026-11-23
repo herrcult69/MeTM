@@ -98,7 +98,15 @@ Bob's identities before a TotalFix demo run.
 
 ## Running the ladder as a presentation
 
-`demo-act1.ps1` / `demo-act2.ps1` / `demo-act3.ps1` (project root) map the back half of this
-ladder onto three presentation beats: Act 1 is Stage 3 against a passive relay (`BareboneTrudy`
-sees only ciphertext), Act 2 is Stage 3 against `KexTrudy` (full compromise - the core demo),
-Act 3 is Stage 4 against the same `KexTrudy` (blocked). See `README.md` section 2.7.
+`demo-act0.ps1` / `demo-act1.ps1` / `demo-act2.ps1` / `demo-act3.ps1` (project root) map this
+ladder onto presentation beats: Act 0 is Stage 1, Act 1 is Stage 3 against a passive relay
+(`BareboneTrudy` sees only ciphertext), Act 2 is Stage 3 against `KexTrudy` (full compromise -
+the core demo), Act 3 is Stage 4 against the same `KexTrudy` (blocked). See `README.md`
+section 2.7.
+
+Act 0's script is a loopback-only rehearsal fallback, not the real demo for that stage - the
+actual Act 0 is the multi-machine ARP-spoof + `iptables` redirect walkthrough (README.md
+sections 2.1-2.2), which is the one place in the whole presentation that demonstrates a real
+Layer 2 attack across physical machines rather than a local relay. Acts 1-3 only ever run
+locally; by Stage 3 the interesting thing to show is the protocol/crypto, not the network
+attack mechanics.

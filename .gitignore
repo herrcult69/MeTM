@@ -26,3 +26,6 @@ replay_pid*
 
 # Stage 4 (TotalFix) generated identities - regenerate with CertAuthority, never commit private keys
 certs/
+
+# Agent-specific instructions (Claude Code); see AGENTS.md for the repo's generic agent guide
+CLAUDE.md

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Act 3 — The Notary | MeTM</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --card: #ffffff; --text: #1d1d1f; --muted: #64646a;
+    --line: #dcdcd8; --accent: #2f5bd3; --ok: #1f8a4c; --bad: #c0392b;
+    --warn: #a86b10; --code-bg: #efefec; --code-ink: #1d1d1f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141519; --card: #1d1e24; --text: #ececf1; --muted: #9b9ba6;
+      --line: #33343c; --accent: #7c9cf5; --ok: #4cc27f; --bad: #ff7b6b;
+      --warn: #e7a84a; --code-bg: #101116; --code-ink: #ececf1;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #141519; --card: #1d1e24; --text: #ececf1; --muted: #9b9ba6;
+    --line: #33343c; --accent: #7c9cf5; --ok: #4cc27f; --bad: #ff7b6b;
+    --warn: #e7a84a; --code-bg: #101116; --code-ink: #ececf1;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6; padding: 16px;
+  }
+  main { max-width: 820px; margin: 0 auto 64px; }
+  nav.actnav {
+    display: flex; justify-content: space-between; gap: 12px; max-width: 820px;
+    margin: 0 auto 20px; font-size: 0.95rem;
+  }
+  nav.actnav a, nav.actnav span.end {
+    color: var(--accent); text-decoration: none; padding: 6px 10px;
+    border: 1px solid var(--line); border-radius: 6px; background: var(--card);
+  }
+  nav.actnav span.end { color: var(--muted); }
+  nav.actnav a:hover { text-decoration: underline; }
+  header.hero {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 24px; margin-bottom: 20px;
+  }
+  header.hero .eyebrow { color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; }
+  header.hero h1 { margin: 6px 0 4px; font-size: 1.8rem; }
+  header.hero p.sub { color: var(--muted); margin: 0; }
+  section {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 20px 24px; margin-bottom: 16px;
+  }
+  section h2 {
+    margin-top: 0; font-size: 1.15rem; display: flex; align-items: center; gap: 8px;
+  }
+  section h2 .num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border-radius: 50%; background: var(--accent);
+    color: #fff; font-size: 0.85rem; flex-shrink: 0;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-ink); padding: 14px 16px;
+    border-radius: 8px; overflow-x: auto; font-size: 0.85rem; line-height: 1.5;
+  }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+  .tag.warn { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+  .tag.ok { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+  .lesson {
+    font-style: italic; font-size: 1.05rem; border-left: 3px solid var(--accent);
+    padding-left: 14px; margin: 0;
+  }
+  dl { margin: 0; }
+  dt { font-weight: 600; margin-top: 10px; }
+  dd { margin: 2px 0 0 0; color: var(--muted); }
+  ul { padding-left: 1.2em; }
+</style>
+</head>
+<body>
+<nav class="actnav">
+  <a href="02-act2-mitm.html">&larr; Act 2: Two Faces</a>
+  <span class="end">End of the ladder</span>
+</nav>
+<main>
+  <header class="hero">
+    <div class="eyebrow">Act 3 &middot; Stage 4 — TotalFix</div>
+    <h1>The Notary</h1>
+    <p class="sub">A trusted third party vouches for every key. The identical substitution
+      attack is rejected before a session key is ever agreed.</p>
+  </header>
+
+  <section>
+    <h2><span class="num">1</span>What They Did</h2>
+    <p>
+      <code>CertAuthority</code> signs separate RSA-2048 keypairs for Alice and Bob
+      (<code>SHA256withRSA</code> over <code>name + Base64(pubkey)</code>). Each side now sends a
+      full certificate — <code>CERT:</code> + <code>name:pubkey:signature</code> — instead of a
+      bare public key, and the receiver verifies that signature against the CA's own public key
+      before trusting anything inside it.
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="num">2</span>The Vulnerability (residual) <span class="tag warn">residual</span></h2>
+    <p>
+      The CA's own private key is now the single point of trust in the whole system. There is no
+      revocation mechanism — if that key were ever compromised, every certificate it ever signed
+      would be worthless, and nothing in this project would tell you so.
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="num">3</span>The Principle Left Out (residual)</h2>
+    <p>
+      Nothing from the original three — confidentiality, integrity, and authenticity are all
+      intact. But <strong>trust distribution</strong> itself is now centralized and unexamined:
+      everything rests on one party's judgment and key hygiene.
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="num">4</span>How It Can Still Be Attacked</h2>
+    <p>
+      Only by compromising the CA's own private key (out of scope here), or by stepping outside
+      the cryptography entirely: persistent ARP spoofing against a TotalFix-protected link just
+      denies service — every handshake attempt fails certificate verification for as long as
+      Trudy is on the path — rather than compromising anything (see the
+      <a href="../story/love-story.md">epilogue</a>).
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="num">5</span>The Attack, With a Small Example</h2>
+    <p>
+      <code>KexTrudy</code>, completely unmodified from Act 2, tries the identical substitution
+      idea — but now forges a certificate claiming to be "Bob," signed with a key she just
+      generated, since she has no CA private key to sign with for real:
+    </p>
+    <pre><code>Trudy: intercepted Alice's real CA-signed certificate for "Alice"
+Trudy: forging a certificate claiming to be "Bob" - no CA private key available,
+       so it's self-signed and will not verify
+Trudy: sent the forged certificate to Alice; waiting to see if TotalFix catches it...</code></pre>
+    <p>Alice's <code>Cert.verify(caPublicKey)</code> call fails immediately, and her console shows:</p>
+    <pre><code>*** CERT CHECK FAILED *** peer's certificate for "Bob" does not verify against the CA
+aborting - refusing to continue without a certificate we can verify</code></pre>
+    <p>and Trudy's own console confirms it: "certificate check failed on her end, as expected."</p>
+  </section>
+
+  <section>
+    <h2><span class="num">6</span>The Fix</h2>
+    <p>
+      None needed here — this is the resolution to the ladder. The honest trade to name instead:
+      this mirrors exactly how TLS leans on browser-baked root certificate authorities. The
+      substitution problem isn't eliminated; it's answered by concentrating trust in one place
+      everyone has already agreed to believe.
+    </p>
+  </section>
+
+  <section>
+    <h2><span class="num">7</span>Knowledge You Need</h2>
+    <dl>
+      <dt>What a certificate authority actually vouches for</dt>
+      <dd>Not that a key is "safe," only that the CA checked, at some point, that a specific name
+        really does control a specific public key — and signed a statement saying so.</dd>
+      <dt>Digital signatures vs. encryption</dt>
+      <dd>Encryption keeps data confidential; a signature proves who produced a piece of data
+        (and that it wasn't altered since) without hiding it at all. A certificate is a signature
+        over a name-to-key binding, not an encrypted blob.</dd>
+      <dt>"We didn't solve trust, we concentrated it"</dt>
+      <dd>A legitimate, gradeable answer. Removing an attacker's options is real progress even
+        when it's achieved by narrowing who has to be trusted, rather than by eliminating trust
+        as a concept.</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2><span class="num">8</span>The Lesson</h2>
+    <p class="lesson">"Every chain of trust ends at something you simply believe. The goal isn't
+      zero trust — it's knowing exactly where you placed it."</p>
+  </section>
+</main>
+<nav class="actnav">
+  <a href="02-act2-mitm.html">&larr; Act 2: Two Faces</a>
+  <span class="end">End of the ladder</span>
+</nav>
+</body>
+</html>

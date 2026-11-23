@@ -151,9 +151,12 @@ final class KexPeer {
         return sessionKey;
     }
 
-    /** Bob's side: read the peer's public key first, then send ours, then read the session key. */
+    /** Bob's side: read the peer's public key first, then send ours, then read the session key.
+     *  The responder never needs the peer's public key for anything (it only encrypts data
+     *  for the responder, never the other way around) - parsing it here is purely validation,
+     *  so a malformed key fails fast with a clear error instead of surfacing later. */
     static byte[] responderHandshake(String tag, BufferedReader in, PrintWriter out) throws IOException {
-        PublicKey peerPublicKey = parsePubkeyLine(readLineOrFail(in, "PUBKEY:"));
+        parsePubkeyLine(readLineOrFail(in, "PUBKEY:"));
         Log.info(tag, "received peer's RSA public key");
         return responderHandshakeAfterPubkey(tag, in, out);
     }
