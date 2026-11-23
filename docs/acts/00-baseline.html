@@ -57,6 +57,11 @@
     width: 26px; height: 26px; border-radius: 50%; background: var(--accent);
     color: #fff; font-size: 0.85rem; flex-shrink: 0;
   }
+  section h3 {
+    font-size: 1rem; margin: 22px 0 8px; padding-top: 14px;
+    border-top: 1px solid var(--line); color: var(--accent);
+  }
+  section h3:first-of-type { border-top: none; padding-top: 0; }
   pre {
     background: var(--code-bg); color: var(--code-ink); padding: 14px 16px;
     border-radius: 8px; overflow-x: auto; font-size: 0.85rem; line-height: 1.5;
@@ -161,20 +166,141 @@ Bob:   confirmed, thanks</code></pre>
 
   <section>
     <h2><span class="num">7</span>Knowledge You Need</h2>
-    <dl>
-      <dt>ARP (Address Resolution Protocol)</dt>
-      <dd>Maps IP addresses to MAC addresses on a local segment. Stateless and unauthenticated —
-        whoever answers last for an IP is believed.</dd>
-      <dt>Passive vs. active attacker</dt>
-      <dd>A passive attacker only reads traffic. An active attacker — Trudy here — sits in the
-        actual forwarding path and can modify, delay, drop, or inject traffic at will.</dd>
-    </dl>
+
+    <h3>How ARP works, and why it's so easy to abuse</h3>
+    <p>
+      When your computer wants to send data to another machine on the same local network, it
+      knows that machine's <strong>IP address</strong> (a logical address, like 192.168.0.152) but
+      not its <strong>MAC address</strong> (the hardware address burned into the network card,
+      which is what actually gets packets delivered on the local wire). ARP (Address Resolution
+      Protocol) bridges the two: the sender broadcasts "who has 192.168.0.152? tell me your MAC,"
+      and the machine with that IP replies "that's me, here's my MAC." The answer gets stored in a
+      local <strong>ARP cache</strong> so the question doesn't have to be asked every time.
+    </p>
+    <p>
+      Here's the fatal flaw: ARP has <strong>no authentication whatsoever</strong>. A reply isn't
+      checked against anything — nothing verifies that the machine answering "that's me" really
+      owns that IP. Worse, most systems accept <em>unsolicited</em> ARP replies (ones nobody asked
+      for) and will happily overwrite whatever's in their cache with the newest answer they hear.
+      So an attacker can simply broadcast a steady stream of lies: "192.168.0.152 is at
+      <em>my</em> MAC." Everyone believes it, updates their cache, and starts sending that IP's
+      traffic to the attacker. This is <strong>ARP spoofing</strong> (or ARP cache poisoning), and
+      it's the foundation of the whole attack in this project.
+    </p>
+
+    <h3>IP forwarding — why the attacker must relay, not just intercept</h3>
+    <p>
+      Once Trudy has poisoned the caches, Alice's and Bob's traffic lands on <em>her</em> machine
+      instead of each other. If she did nothing, the connection would simply break — a
+      denial-of-service, not an eavesdrop. To stay invisible she has to <strong>forward</strong>
+      each packet on to its real destination after inspecting it. That's what
+      <code>sysctl -w net.ipv4.ip_forward=1</code> enables on the Kali box: it tells the Linux
+      kernel to route packets that aren't addressed to Trudy herself onward to where they were
+      actually headed. With forwarding on, Alice and Bob keep talking normally and never notice
+      the detour — which is exactly the point of a <em>man-in-the-middle</em>, as opposed to a
+      man-who-just-breaks-everything.
+    </p>
+
+    <h3>Passive vs. active attacker</h3>
+    <p>
+      A <strong>passive</strong> attacker only listens — they can read traffic that happens to
+      reach them but don't alter it. An <strong>active</strong> attacker, which Trudy is here,
+      sits directly in the forwarding path and can read, modify, delay, drop, or inject traffic at
+      will. The distinction matters for the rest of this project: encryption (Act 1) defeats a
+      passive attacker outright, but an <em>active</em> attacker who's present during the key
+      exchange can still defeat it (Act 2) — which is what forces the move to certificates (Act 3).
+    </p>
+
+    <h3>Plaintext over TCP has zero guarantees</h3>
+    <p>
+      The chat app itself does nothing wrong per se — it's a perfectly ordinary TCP socket
+      program. The lesson is that <em>ordinary is not safe</em>. A raw TCP stream offers no
+      confidentiality (anyone on the path reads it), no integrity (anyone on the path edits it),
+      and no authenticity (anyone can connect claiming to be anyone). Every one of the next three
+      acts is about adding back one of those guarantees that plain TCP never had.
+    </p>
   </section>
 
   <section>
     <h2><span class="num">8</span>The Lesson</h2>
     <p class="lesson">"On a network you don't control, silence isn't security — it's an
       invitation."</p>
+  </section>
+
+  <section>
+    <h2>Appendix: Running the Real Attack on a LAN (Kali)</h2>
+    <p>
+      <code>demo-act0.ps1</code> is a loopback-only rehearsal — Trudy there is just a local relay
+      Alice dials directly, which proves the chat/relay mechanics work but nothing about ARP
+      spoofing. This is the real thing: three separate machines (or VMs) on the same router,
+      Trudy poisoning the link between the other two with forged ARP replies and transparently
+      redirecting their traffic through herself.
+    </p>
+    <p>Example addressing used below — replace with your actual <code>ip -br a</code> /
+      <code>ipconfig</code> values:</p>
+    <pre><code>Alice  192.168.0.123   native OS, Wi-Fi
+Bob    192.168.0.152   native OS, Wi-Fi, listening on port 9000
+Trudy  192.168.0.24    Kali (VM or bare metal), bridged interface, e.g. eth0</code></pre>
+
+    <h3 style="margin-bottom:4px;">1. Router and host prep</h3>
+    <ul>
+      <li>Router: Operation Mode = Router (not AP/Bridge/Repeater), AP/Client Isolation = off,
+        and DHCP reservations for all three IPs so nothing shifts mid-demo.</li>
+      <li>Kali's network adapter bridged to a real NIC on the TotoLink's LAN (bridging to Wi-Fi
+        instead of a wired adapter is the most common reason this doesn't work — check
+        <code>ip -br a</code> for a <code>192.168.0.x</code> address before continuing).</li>
+      <li>Install the attack tools once: <code>sudo apt update &amp;&amp; sudo apt install -y dsniff wireshark</code></li>
+    </ul>
+
+    <h3 style="margin-bottom:4px;">2. Bring the attack infrastructure up — before Bob and Alice</h3>
+    <p>Order matters: start forwarding, ARP spoofing, and the relay <em>first</em>, then start
+      Bob and Alice against an already-live redirect. Four terminals on the Kali box:</p>
+    <p><strong>Terminal 1 — enable IP forwarding (Trudy must actually pass traffic through, not just intercept it):</strong></p>
+    <pre><code>sudo sysctl -w net.ipv4.ip_forward=1
+sudo sysctl -w net.ipv4.conf.all.rp_filter=0</code></pre>
+    <p><strong>Terminal 2 — ARP spoof both directions (leave running for the whole demo):</strong></p>
+    <pre><code>sudo arpspoof -i eth0 -t 192.168.0.123 192.168.0.152   # tell Alice: "I'm Bob"
+sudo arpspoof -i eth0 -t 192.168.0.152 192.168.0.123   # tell Bob:   "I'm Alice"</code></pre>
+    <p>(A single-direction <code>arpspoof -i eth0 -t 192.168.0.123 192.168.0.152</code> is enough
+      to redirect Alice's outbound traffic to Bob through Trudy, which is all this chat demo
+      needs — run both directions if you also want Bob's ARP table poisoned for a fuller
+      Wireshark picture.)</p>
+    <p><strong>Terminal 3 — redirect Alice's chat traffic into Trudy's relay with <code>iptables</code>:</strong></p>
+    <pre><code>sudo iptables -t nat -A PREROUTING -p tcp -d 192.168.0.152 --dport 9000 -j REDIRECT --to-port 6000</code></pre>
+    <p><strong>Terminal 4 — start the relay, listening on the redirected port:</strong></p>
+    <pre><code>java -cp target/classes com.herrcult69.metm.BareboneTrudy 6000 192.168.0.152 9000</code></pre>
+    <p>
+      <strong>Now</strong> start Bob (<code>.\run-bob.ps1</code> or
+      <code>java -cp target\classes com.herrcult69.metm.BareboneBob 9000</code>), then Alice
+      (<code>.\run-alice.ps1</code> or
+      <code>java -cp target\classes com.herrcult69.metm.BareboneAlice 192.168.0.152 9000</code>).
+      Their first connection attempt is a fresh TCP SYN straight into the already-live redirect —
+      no drop, no hang. Trudy's console should show:
+    </p>
+    <pre><code>Alice connected from /192.168.0.123:...
+connected onward to Bob at /192.168.0.152:...</code></pre>
+    <p>and the chat looks completely normal from Alice's and Bob's side from there — nothing in
+      the application tells them someone is in the middle.</p>
+
+    <h3 style="margin-bottom:4px;">3. Watch it in Wireshark, then attack live</h3>
+    <p>On Trudy's box, capture on the bridged interface and <em>Follow &rarr; TCP Stream</em> on
+      the Alice&harr;Trudy or Trudy&harr;Bob conversation — every line is readable plaintext.
+      From Trudy's own terminal (the relay's operator console), type:</p>
+    <pre><code>/replace love=hate        # tampering - Bob receives a changed message Alice never sent
+/drop meet                # sabotage - any line containing "meet" silently vanishes
+/toalice sorry, who is this?   # forgery as "Bob"
+/tobob transfer 500 to Trudy   # forgery as "Alice"
+/help                     # list commands again</code></pre>
+
+    <h3 style="margin-bottom:4px;">4. Teardown — do this before anyone else uses the network</h3>
+    <p>On the Kali box:</p>
+    <pre><code>sudo iptables -t nat -F
+# Ctrl+C in each arpspoof terminal (it sends corrective ARPs on exit - don't kill -9 it)
+sudo sysctl -w net.ipv4.ip_forward=0</code></pre>
+    <p>On Alice's and Bob's machines (Command Prompt as administrator on Windows):</p>
+    <pre><code>arp -d *</code></pre>
+    <p>Confirm with <code>arp -a</code> that Bob's and Alice's MAC addresses are back to their
+      real ones before closing out the demo.</p>
   </section>
 </main>
 <nav class="actnav">

@@ -57,6 +57,11 @@
     width: 26px; height: 26px; border-radius: 50%; background: var(--accent);
     color: #fff; font-size: 0.85rem; flex-shrink: 0;
   }
+  section h3 {
+    font-size: 1rem; margin: 22px 0 8px; padding-top: 14px;
+    border-top: 1px solid var(--line); color: var(--accent);
+  }
+  section h3:first-of-type { border-top: none; padding-top: 0; }
   pre {
     background: var(--code-bg); color: var(--code-ink); padding: 14px 16px;
     border-radius: 8px; overflow-x: auto; font-size: 0.85rem; line-height: 1.5;
@@ -130,24 +135,66 @@
 
   <section>
     <h2><span class="num">5</span>The Attack, With a Small Example</h2>
-    <div class="diagram">Alice ──PUBKEY(K_A+)──► Trudy ──PUBKEY(K_T+)──► Bob
-Alice ◄──PUBKEY(K_T+)── Trudy ◄──PUBKEY(K_B+)── Bob
-Alice ──SESSKEY(K_S enc under K_T+)──► Trudy
-                                        (decrypts K_S, picks K_S',
-                                         re-encrypts under K_B+) ──► Bob</div>
+
+    <h3>The keys, after the dust settles</h3>
+    <p>Act 1 had the two honest parties end up sharing one session key. Here, Trudy quietly turns
+      that one handshake into <strong>two</strong>, and ends up holding keys to both:</p>
+    <dl>
+      <dt>K_T (Trudy's own RSA key pair)</dt>
+      <dd>She generates this herself at the start. Its public half is what she hands to both
+        Alice and Bob in place of the key they were expecting.</dd>
+      <dt>K_S — the Alice&harr;Trudy session key</dt>
+      <dd>Alice generated this believing she was sharing it with Bob. She wrapped it under
+        <em>Trudy's</em> public key (thinking it was Bob's), so Trudy unwraps it with her own
+        private key. Alice and Trudy now share K_S; Alice has no idea Bob isn't on the other end.</dd>
+      <dt>K_S&prime; — the Trudy&harr;Bob session key</dt>
+      <dd>Trudy generates a <em>second</em>, fresh session key and runs Act 1's handshake with the
+        real Bob, playing the part of Alice. Bob and Trudy now share K_S&prime;.</dd>
+    </dl>
     <p>
-      From here, every line Alice sends is decrypted under <code>K_S</code>, optionally
-      rewritten, then re-encrypted under <code>K_S&prime;</code> before being forwarded to Bob —
-      and both HMACs verify cleanly on arrival, because each one was sealed with a key Trudy
-      herself holds. <code>demo-act2.ps1</code> runs exactly this:
+      From each session key Trudy derives the same <code>K_enc</code>/<code>K_mac</code> pair the
+      honest peers would (the derivation is public — <code>SHA-256("ENC:"/"MAC:" + sessionKey)</code>),
+      giving her <strong>four symmetric keys total</strong>: one encrypt/MAC pair for the Alice
+      leg, one for the Bob leg.
+    </p>
+
+    <h3>How the substitution plays out, step by step</h3>
+    <div class="diagram">Alice ──PUBKEY(K_A+)──► Trudy ──PUBKEY(K_T+)──► Bob      (she drops K_A+, sends her own)
+Alice ◄──PUBKEY(K_T+)── Trudy ◄──PUBKEY(K_B+)── Bob      (she drops K_B+, sends her own)
+Alice ──SESSKEY(K_S enc under K_T+)──► Trudy
+                                        (unwraps K_S with her private key,
+                                         generates a new K_S',
+                                         re-wraps under the real K_B+) ──► Bob</div>
+    <ol>
+      <li>Alice sends her public key toward Bob. Trudy intercepts it, keeps it, and forwards
+        <em>her own</em> public key to Bob instead. Bob, with no way to tell keys apart, accepts
+        it as Alice's.</li>
+      <li>Bob replies with his public key. Trudy intercepts that too and sends Alice <em>her
+        own</em> public key, which Alice accepts as Bob's.</li>
+      <li>Alice wraps the session key K_S under what she believes is Bob's public key — really
+        Trudy's. Trudy unwraps it with her private key, reads K_S in the clear, then generates a
+        brand-new K_S&prime; and wraps <em>that</em> under Bob's genuine public key before
+        forwarding. Bob unwraps K_S&prime;, none the wiser.</li>
+    </ol>
+
+    <h3>Why both HMACs still verify</h3>
+    <p>
+      In Act 1, tampering was caught because the attacker couldn't produce a valid MAC without the
+      key. That protection is gone here — not because the MAC is weak, but because Trudy
+      <em>legitimately holds the keys</em>. Every line Alice sends arrives encrypted and MAC'd
+      under K_S, which Trudy has, so she decrypts and verifies it cleanly. She can read it, edit
+      it, then re-encrypt and re-MAC it under K_S&prime; — the key she shares with Bob — and Bob's
+      integrity check passes perfectly, because the message really <em>was</em> sealed with the
+      key he's expecting. <code>demo-act2.ps1</code> runs exactly this:
     </p>
     <pre><code>Alice types:    Transfer $100 to Bob
-Trudy sees:     EAVESDROPPED "Transfer $100 to Bob"
-Trudy tampers:  TAMPERED -> "Transfer $9000 to Bob"
-Bob receives:   Transfer $9000 to Bob   (HMAC verifies — looks perfectly authentic)</code></pre>
+Trudy's log:    EAVESDROPPED "Transfer $100 to Bob"     (decrypted under K_S)
+Trudy tampers:  TAMPERED -> "Transfer $9000 to Bob"     (re-encrypted under K_S')
+Bob receives:   Transfer $9000 to Bob                   (HMAC verifies — looks authentic)</code></pre>
     <p>
-      Both Alice's and Bob's consoles log "key exchange complete" and believe they have a secure,
-      private channel. Neither does.
+      Both Alice's and Bob's consoles log "key exchange complete" and report a secure channel.
+      Both are telling the truth as they understand it — each <em>does</em> have a cryptographically
+      sound channel. It just terminates at Trudy, not at the person they think.
     </p>
   </section>
 
@@ -162,16 +209,50 @@ Bob receives:   Transfer $9000 to Bob   (HMAC verifies — looks perfectly authe
 
   <section>
     <h2><span class="num">7</span>Knowledge You Need</h2>
-    <dl>
-      <dt>"The crypto didn't break" and "the system is compromised" are both true at once</dt>
-      <dd>AES, HMAC, and RSA all worked exactly as designed in this attack. The failure is
-        entirely in the protocol layer above the crypto — nothing verified identity before
-        trusting a key.</dd>
-      <dt>Public-key substitution, in general</dt>
-      <dd>This is the TLS root-CA problem in miniature: a system that trusts whichever public key
-        shows up, with nothing vouching for it, can always be defeated by an attacker willing to
-        hand over a different key of their own.</dd>
-    </dl>
+
+    <h3>"The crypto didn't break" and "the system is compromised" are both true</h3>
+    <p>
+      This is the most important idea in the whole project, and the one most likely to come up in
+      the defense. Not one cryptographic primitive failed in Act 2. AES still encrypted perfectly.
+      HMAC still detected any tampering an outsider would attempt. RSA-OAEP still safely
+      transported every session key. If you audited the math, you'd find nothing wrong. And yet
+      the system is <em>totally</em> compromised — Trudy reads and rewrites everything.
+    </p>
+    <p>
+      The lesson: <strong>a secure building block does not make a secure system.</strong> The
+      failure lives in the layer <em>above</em> the crypto — the protocol trusted whichever public
+      key showed up on the wire, with nothing establishing that the key actually belonged to the
+      person it claimed to. Strong encryption on an unauthenticated channel is a strong lock
+      bolted to a door you handed the attacker the frame for.
+    </p>
+
+    <h3>Authentication vs. confidentiality — two different promises</h3>
+    <p>
+      Act 1 delivered <strong>confidentiality</strong> (nobody can read it) and
+      <strong>integrity</strong> (nobody can undetectably change it). What it never delivered is
+      <strong>authentication</strong> — proof of <em>who</em> is on the other end. These are
+      genuinely separate guarantees, and people conflate them constantly. "The connection is
+      encrypted" tells you the content is private <em>from third parties</em>; it says nothing
+      about whether the party you're encrypting <em>to</em> is who you think. Act 2 is what that
+      gap looks like when someone exploits it.
+    </p>
+
+    <h3>Public-key substitution and trust-on-first-use</h3>
+    <p>
+      The specific technique — intercept a public key in transit and swap in your own — is called
+      a <strong>public-key substitution attack</strong>. It works against any protocol that
+      accepts a public key with nothing vouching for it, a model sometimes called
+      <em>trust-on-first-use</em>: you trust whatever key you see the first time and hope nobody
+      was in the middle. For a chat between strangers who've never exchanged keys before, that
+      hope is exactly what Trudy exploits.
+    </p>
+    <p>
+      This is not a toy problem — it's precisely the reason the public web needs certificate
+      authorities. When your browser connects to a bank, how does it know the public key it
+      received really belongs to the bank and not to someone sitting on the café Wi-Fi doing to
+      you exactly what Trudy does here? The answer — a trusted third party vouching for the key —
+      is Act 3.
+    </p>
   </section>
 
   <section>
