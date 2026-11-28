@@ -128,7 +128,7 @@ launch order **Bob, then Trudy, then Alice** (wrong order hangs the connection).
 | Script | Launches | Attacker | Expected outcome |
 | --- | --- | --- | --- |
 | `demo-act0.ps1` | `BareboneBob` + `BareboneTrudy` + `BareboneAlice` | `BareboneTrudy` (dumb relay) | Plaintext chat through a local relay — loopback rehearsal only, proves nothing about ARP spoofing. The real Act 0 is the multi-machine ARP-spoof + `iptables` walkthrough, now in `docs/acts/00-baseline.html` |
-| `demo-act1.ps1` | `KexBob` + `BareboneTrudy` + `KexAlice` | `BareboneTrudy` (passive relay) | Trudy relays Kex-protected chat but sees only ciphertext |
+| `demo-act1.ps1` | `EncryptedBob` + `BareboneTrudy` + `EncryptedAlice` | `BareboneTrudy` (passive relay) | Trudy relays Encrypted-protected chat but sees only ciphertext |
 | `demo-act2.ps1` | `KexBob` + `KexTrudy` + `KexAlice` | `KexTrudy` (key-swapping MitM) | Full compromise — both sides believe the channel is secure |
 | `demo-act3.ps1` | `TotalFixBob` + `KexTrudy` + `TotalFixAlice` | `KexTrudy` (same attacker, now blocked) | `*** CERT CHECK FAILED ***` — Trudy's forged cert is rejected before a key is ever agreed |
 

@@ -52,7 +52,7 @@ order automatically:
 
 ```powershell
 .\demo-act0.ps1   # Stage 1 (Barebone) - plaintext, local relay, no crypto (loopback rehearsal only)
-.\demo-act1.ps1   # Stage 3 (Kex) vs a passive relay - Trudy sees only ciphertext
+.\demo-act1.ps1   # Stage 2 (Encrypted) vs a passive relay - Trudy sees only ciphertext
 .\demo-act2.ps1   # Stage 3 (Kex) vs KexTrudy - full compromise, the core demo
 .\demo-act3.ps1   # Stage 4 (TotalFix) - CA certificates block the same attack
 ```
@@ -61,13 +61,30 @@ order automatically:
 exist. All four accept `-BobIp`, `-BobPort`, `-TrudyPort` (and `-CertDir` for Act 3) to override
 the loopback defaults.
 
-**Gap to flag:** there is currently no Linux-native equivalent of these `.ps1` launchers — see
-the manual fallback below, or treat porting them to `.sh` as a stretch goal.
+### macOS: one-click launchers
 
-### Linux / macOS (or Windows without the launchers): manual fallback
+From the project root, one `.sh` script per act, each opening three Terminal windows in the
+right order automatically (`osascript`):
+
+```sh
+./demo-act0.sh   # Stage 1 (Barebone) - plaintext, local relay, no crypto
+./demo-act1.sh   # Stage 2 (Encrypted) vs a passive relay - Trudy sees only ciphertext
+./demo-act2.sh   # Stage 3 (Kex) vs KexTrudy - full compromise, the core demo
+./demo-act3.sh   # Stage 4 (TotalFix) - CA certificates block the same attack
+```
+
+`demo-act3.sh` generates `certs/` via `CertAuthority` automatically if it doesn't already exist.
+All four default to loopback (`127.0.0.1`, Bob `9000`, Trudy `6000`), and accept optional
+positional arguments to run over a local network (LAN):
+
+```sh
+./demo-act1.sh <BOB_IP> <BOB_PORT> <TRUDY_PORT>   # e.g. ./demo-act1.sh 192.168.1.50 9000 6000
+```
+
+### Linux (or manual fallback without launchers)
 
 Open three terminals and start each process **in this exact order** — Bob, then Trudy, then
-Alice:
+Alice (replace `127.0.0.1` with Bob's/Trudy's LAN IP when running across machines):
 
 **Act 0 — Barebone, no crypto:**
 ```sh
@@ -76,11 +93,11 @@ java -cp target/classes com.herrcult69.metm.BareboneTrudy 6000 127.0.0.1 9000
 java -cp target/classes com.herrcult69.metm.BareboneAlice 127.0.0.1 6000
 ```
 
-**Act 1 — Kex vs a passive relay (Trudy sees only ciphertext):**
+**Act 1 — Encrypted vs a passive relay (Trudy sees only ciphertext):**
 ```sh
-java -cp target/classes com.herrcult69.metm.KexBob 9000
+java -cp target/classes com.herrcult69.metm.EncryptedBob 9000
 java -cp target/classes com.herrcult69.metm.BareboneTrudy 6000 127.0.0.1 9000
-java -cp target/classes com.herrcult69.metm.KexAlice 127.0.0.1 6000
+java -cp target/classes com.herrcult69.metm.EncryptedAlice 127.0.0.1 6000
 ```
 
 **Act 2 — Kex vs KexTrudy (full compromise):**

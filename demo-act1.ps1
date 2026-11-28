@@ -1,14 +1,13 @@
 <#
-Demo Act 1: Stage 3 (Kex)'s honest RSA key exchange, against a passive/dumb relay.
-Trudy sees only ciphertext here - the same "can't read, can't usefully tamper" result as
-Stage 2, just now keyed by an over-the-wire exchange instead of a shared passphrase. This is
-the "before" picture for Act 2, where a smarter Trudy (KexTrudy) swaps keys instead of just
-relaying bytes.
+Demo Act 1: Stage 2 (Encrypted)'s AES-256-CBC + HMAC-SHA256 chat (pre-shared passphrase),
+against a passive/dumb relay. Trudy sees only ciphertext and cannot read or usefully tamper
+with messages. This sets up Act 2, where key exchange over the wire (Kex) is introduced and
+attacked by KexTrudy.
 
 Launches, in order, each in its own PowerShell window:
-  1. KexBob        (listens)
-  2. BareboneTrudy (dumb relay, unmodified since Stage 1 - forwards whatever bytes arrive)
-  3. KexAlice      (dials through Trudy)
+  1. EncryptedBob   (listens)
+  2. BareboneTrudy  (dumb relay, unmodified since Stage 1 - forwards whatever bytes arrive)
+  3. EncryptedAlice (dials through Trudy)
 #>
 param(
     [string]$BobIp = "127.0.0.1",
@@ -25,11 +24,11 @@ function Start-Act([string]$Title, [string]$Command) {
     )
 }
 
-Write-Host "Demo Act 1: Kex (Stage 3) vs a passive relay - Trudy sees only ciphertext" -ForegroundColor Cyan
+Write-Host "Demo Act 1: Encrypted (Stage 2) vs a passive relay - Trudy sees only ciphertext" -ForegroundColor Cyan
 
-Start-Act "Act 1 - Bob (KexBob)" "java -cp target\classes com.herrcult69.metm.KexBob $BobPort"
+Start-Act "Act 1 - Bob (EncryptedBob)" "java -cp target\classes com.herrcult69.metm.EncryptedBob $BobPort"
 Start-Sleep -Seconds 1
 Start-Act "Act 1 - Trudy (BareboneTrudy, passive relay)" `
     "java -cp target\classes com.herrcult69.metm.BareboneTrudy $TrudyPort $BobIp $BobPort"
 Start-Sleep -Seconds 1
-Start-Act "Act 1 - Alice (KexAlice)" "java -cp target\classes com.herrcult69.metm.KexAlice $BobIp $TrudyPort"
+Start-Act "Act 1 - Alice (EncryptedAlice)" "java -cp target\classes com.herrcult69.metm.EncryptedAlice $BobIp $TrudyPort"

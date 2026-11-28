@@ -80,7 +80,7 @@
     <p>Mirrors the deck, start to finish:</p>
     <ol>
       <li><strong>Baseline</strong> — plaintext chat, real ARP-spoof walkthrough (<a href="acts/00-baseline.html">Act 0</a>)</li>
-      <li><strong>Act 1</strong> — honest key exchange vs. a passive relay (<a href="acts/01-act1-crypto.html">page</a>)</li>
+      <li><strong>Act 1</strong> — pre-shared AES+HMAC vs. a passive relay (<a href="acts/01-act1-crypto.html">page</a>)</li>
       <li><strong>Act 2</strong> — the core demo: handshake MitM, full compromise (<a href="acts/02-act2-mitm.html">page</a>)</li>
       <li><strong>Act 3</strong> — CA certificates close the gap (<a href="acts/03-act3-ca.html">page</a>)</li>
       <li><strong>Epilogue</strong> — residual limitations, where trust ended up (<a href="story/love-story.md">story epilogue</a>)</li>
@@ -95,7 +95,7 @@
     <table>
       <tr><th>Block</th><th>Covers</th><th>~Time</th></tr>
       <tr><td>Baseline + ARP spoof</td><td>The vulnerability, the live attack</td><td>2–3 min</td></tr>
-      <tr><td>Crypto fix (Act 1)</td><td>AES+HMAC, RSA handshake</td><td>2 min</td></tr>
+      <tr><td>Crypto fix (Act 1)</td><td>AES+HMAC (pre-shared passphrase)</td><td>2 min</td></tr>
       <tr><td>Handshake MitM (Act 2)</td><td>The core demo</td><td>2–3 min</td></tr>
       <tr><td>CA fix (Act 3)</td><td>Certificates, the payoff</td><td>2 min</td></tr>
       <tr><td>Limitations + Q&amp;A</td><td>Replay, CA trust, forward secrecy</td><td>remaining time</td></tr>
