@@ -17,7 +17,7 @@ Each act is a complete, working stage — not a slide of theory, a running demo:
 | Act | What it shows | Built as |
 | --- | --- | --- |
 | **0 — Baseline** | Plaintext chat; Trudy ARP-spoofs + relays and can read/tamper/drop/forge freely. No defense at all. | `BarebonePeer`, `BareboneTrudy`, real ARP-spoof walkthrough |
-| **1 — Encrypted, passive Trudy** | AES-256-CBC + HMAC-SHA256 (encrypt-then-MAC), keyed by an honest RSA handshake. Trudy relays but only sees ciphertext. | `KexPeer` vs. passive `BareboneTrudy` |
+| **1 — Encrypted, passive Trudy** | AES-256-CBC + HMAC-SHA256 (encrypt-then-MAC), keyed by a pre-shared passphrase (out of band). Trudy relays but only sees ciphertext. | `EncryptedPeer` vs. passive `BareboneTrudy` |
 | **2 — The core demo** | Trudy substitutes her own RSA public key on both legs of the handshake. Both Alice and Bob show "secure channel ✓" — Trudy reads and rewrites everything in the middle. | `KexPeer` + `KexTrudy` |
 | **3 — The fix** | A `CertAuthority` signs Alice's and Bob's keys ahead of time; both sides verify the signature before trusting a key. Trudy's forged cert fails verification → `*** CERT CHECK FAILED ***` → connection aborted. | `CertAuthority`, `Cert`, `TotalFixPeer` |
 
