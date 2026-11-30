@@ -1,8 +1,12 @@
 package com.herrcult69.metm;
 
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
+import java.io.PipedReader;
+import java.io.PipedWriter;
+import java.io.PrintWriter;
 import java.io.Writer;
 import java.net.Socket;
 import java.net.ServerSocket;
@@ -12,6 +16,7 @@ import java.nio.file.Path;
 import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.interfaces.RSAPrivateCrtKey;
 import java.security.spec.RSAPublicKeySpec;
@@ -38,6 +43,7 @@ public final class PkiSelfTest {
         task2_nameCheck();
         task3_caServer();
         task4_enroll();
+        task5_endToEndHandshake();
 
         System.out.println();
         if (failures == 0) {
@@ -220,6 +226,90 @@ public final class PkiSelfTest {
         Cert cert2 = Cert.loadFromFile(aliceDir.resolve("alice.cert"));
         PublicKey caPub2 = Cert.loadCaPublicKey(aliceDir.resolve("ca_public.key"));
         check(cert2.verify(caPub2) && cert2.name.equals("Alice"), "enroll_twice_ok");
+    }
+
+    // --- Task 5: end-to-end enrolled handshake + wrong-name rejection ----------------------
+
+    private static void task5_endToEndHandshake() throws Exception {
+        int port = freePort();
+        Path caDir = Files.createTempDirectory("metm-ca");
+        Thread serverT = new Thread(() -> {
+            try {
+                CertAuthority.main(new String[]{String.valueOf(port), caDir.toString()});
+            } catch (Exception ignored) {
+            }
+        }, "ca-server-e2e");
+        serverT.setDaemon(true);
+        serverT.start();
+        connectWithRetry("127.0.0.1", port, 3000).close(); // wait until the CA is accepting
+
+        Path aliceDir = Files.createTempDirectory("metm-alice");
+        Path bobDir = Files.createTempDirectory("metm-bob");
+        Path malloryDir = Files.createTempDirectory("metm-mallory");
+        Enroll.enroll("Alice", "127.0.0.1", port, aliceDir);
+        Enroll.enroll("Bob", "127.0.0.1", port, bobDir);
+        Enroll.enroll("Mallory", "127.0.0.1", port, malloryDir);
+
+        Cert aliceCert = Cert.loadFromFile(aliceDir.resolve("alice.cert"));
+        PrivateKey alicePriv = Cert.loadPrivateKey(aliceDir.resolve("alice_private.key"));
+        Cert bobCert = Cert.loadFromFile(bobDir.resolve("bob.cert"));
+        PrivateKey bobPriv = Cert.loadPrivateKey(bobDir.resolve("bob_private.key"));
+        Cert malloryCert = Cert.loadFromFile(malloryDir.resolve("mallory.cert"));
+        PrivateKey malloryPriv = Cert.loadPrivateKey(malloryDir.resolve("mallory_private.key"));
+        PublicKey caPub = Cert.loadCaPublicKey(aliceDir.resolve("ca_public.key"));
+
+        // handshake_enrolled_peers_agree: two honestly-enrolled peers derive the same session key.
+        byte[][] bobKey = new byte[1][];
+        {
+            PipedWriter a2bW = new PipedWriter();
+            BufferedReader bobIn = new BufferedReader(new PipedReader(a2bW));
+            PipedWriter b2aW = new PipedWriter();
+            BufferedReader aliceIn = new BufferedReader(new PipedReader(b2aW));
+            PrintWriter aliceOut = new PrintWriter(a2bW, true);
+            PrintWriter bobOut = new PrintWriter(b2aW, true);
+            Thread bobT = new Thread(() -> {
+                try {
+                    bobKey[0] = TotalFixPeer.responderHandshake("Bob", bobIn, bobOut, "Alice",
+                            bobCert, bobPriv, caPub);
+                } catch (Exception ignored) {
+                }
+            }, "bob-handshake");
+            bobT.start();
+            byte[] aliceKey = TotalFixPeer.initiatorHandshake("Alice", aliceIn, aliceOut, "Bob",
+                    aliceCert, alicePriv, caPub);
+            bobT.join(3000);
+            check(aliceKey != null && aliceKey.length == 32
+                            && bobKey[0] != null && Arrays.equals(aliceKey, bobKey[0]),
+                    "handshake_enrolled_peers_agree");
+        }
+
+        // handshake_rejects_wrong_name: a CA-signed cert for "Mallory" is refused when Alice
+        // expects "Bob".
+        {
+            PipedWriter a2bW = new PipedWriter();
+            BufferedReader malIn = new BufferedReader(new PipedReader(a2bW));
+            PipedWriter b2aW = new PipedWriter();
+            BufferedReader aliceIn = new BufferedReader(new PipedReader(b2aW));
+            PrintWriter aliceOut = new PrintWriter(a2bW, true);
+            PrintWriter malOut = new PrintWriter(b2aW, true);
+            Thread malT = new Thread(() -> {
+                try {
+                    TotalFixPeer.responderHandshake("Mallory", malIn, malOut, "Alice",
+                            malloryCert, malloryPriv, caPub);
+                } catch (Exception ignored) {
+                }
+            }, "mallory-handshake");
+            malT.start();
+            boolean rejected = false;
+            try {
+                TotalFixPeer.initiatorHandshake("Alice", aliceIn, aliceOut, "Bob",
+                        aliceCert, alicePriv, caPub);
+            } catch (IOException e) {
+                rejected = true;
+            }
+            malT.join(3000);
+            check(rejected, "handshake_rejects_wrong_name");
+        }
     }
 
     // --- helpers ---------------------------------------------------------------------------
