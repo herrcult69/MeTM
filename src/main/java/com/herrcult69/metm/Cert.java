@@ -62,6 +62,34 @@ final class Cert {
         }
     }
 
+    /** A certificate signing request body: {@code name + ":" + base64(X.509 pubkey)}. Only the
+     *  public key crosses the wire to the CA; the private key never leaves the requester. */
+    static String csr(String name, PublicKey pub) {
+        return name + ":" + Base64.getEncoder().encodeToString(pub.getEncoded());
+    }
+
+    /** Rebuilds an RSA public key from a base64-encoded X.509 SubjectPublicKeyInfo.
+     *  @throws IllegalArgumentException if the base64 is malformed */
+    static PublicKey publicKeyFromBase64(String base64X509) {
+        try {
+            KeyFactory kf = KeyFactory.getInstance("RSA");
+            return kf.generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(base64X509)));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("malformed public key", e);
+        }
+    }
+
+    /** Signs a CSR body ({@code name:base64pubkey}) with the CA's private key, returning a
+     *  CA-signed {@link Cert}. The CA sees only the requester's public key.
+     *  @throws IllegalArgumentException if {@code csrBody} is not {@code name:base64pubkey} */
+    static Cert signCsr(String csrBody, PrivateKey caPrivateKey) throws GeneralSecurityException {
+        String[] parts = csrBody.split(":", 2);
+        if (parts.length != 2) {
+            throw new IllegalArgumentException("malformed CSR (expected name:pubkey): " + csrBody);
+        }
+        return sign(parts[0], publicKeyFromBase64(parts[1]), caPrivateKey);
+    }
+
     String serialize() {
         return name + ":"
                 + Base64.getEncoder().encodeToString(pubkeyEncoded) + ":"
