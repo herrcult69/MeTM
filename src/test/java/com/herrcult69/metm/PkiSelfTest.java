@@ -1,9 +1,19 @@
 package com.herrcult69.metm;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.net.Socket;
+import java.net.ServerSocket;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.PublicKey;
 import java.util.Arrays;
+import java.util.Base64;
 
 /**
  * Zero-dependency self-test for the PKI enrollment flow. The project ships with no test
@@ -23,6 +33,7 @@ public final class PkiSelfTest {
     public static void main(String[] args) throws Exception {
         task1_certCsrHelpers();
         task2_nameCheck();
+        task3_caServer();
 
         System.out.println();
         if (failures == 0) {
@@ -81,6 +92,92 @@ public final class PkiSelfTest {
         Cert forged = Cert.forge("Bob", bob.getPublic(), trudy.getPrivate());
         check(Cert.validationError(forged, "Bob", ca.getPublic()) != null,
                 "namecheck_rejects_bad_signature");
+    }
+
+    // --- Task 3: persistent-key CA server --------------------------------------------------
+
+    private static void task3_caServer() throws Exception {
+        // ca_persistent_key: a second load returns the same key, not a fresh one.
+        Path caDir = Files.createTempDirectory("metm-ca");
+        KeyPair first = CertAuthority.loadOrCreateCaKeyPair(caDir);
+        KeyPair second = CertAuthority.loadOrCreateCaKeyPair(caDir);
+        check(samePublicKey(first.getPublic(), second.getPublic()), "ca_persistent_key");
+
+        // ca_handles_csr: a well-formed CSR yields a verifiable cert + the CA public key.
+        KeyPair ca = CertAuthority.loadOrCreateCaKeyPair(Files.createTempDirectory("metm-ca"));
+        KeyPair alice = rsa();
+        String resp = CertAuthority.handleCsrLine("CSR:" + Cert.csr("Alice", alice.getPublic()), ca);
+        String[] lines = resp.split("\n");
+        boolean okCsr = lines.length == 2
+                && lines[0].startsWith("CERT:")
+                && lines[1].equals("CAPUB:" + b64(ca.getPublic()))
+                && Cert.parse(lines[0].substring("CERT:".length())).verify(ca.getPublic())
+                && Cert.parse(lines[0].substring("CERT:".length())).name.equals("Alice");
+        check(okCsr, "ca_handles_csr");
+
+        // ca_rejects_malformed_csr: no throw, an ERROR: response.
+        check(CertAuthority.handleCsrLine("CSR:garbage", ca).startsWith("ERROR:"),
+                "ca_rejects_malformed_csr");
+
+        // ca_server_serves_two: the accept loop keeps serving after the first enrollment.
+        int port = freePort();
+        Path serverDir = Files.createTempDirectory("metm-ca");
+        Thread server = new Thread(() -> {
+            try {
+                CertAuthority.main(new String[]{String.valueOf(port), serverDir.toString()});
+            } catch (Exception ignored) {
+            }
+        }, "ca-server");
+        server.setDaemon(true);
+        server.start();
+        boolean one = enrollOverSocket(port, "Alice");
+        boolean two = enrollOverSocket(port, "Bob");
+        check(one && two, "ca_server_serves_two");
+    }
+
+    /** Connects to a CA server, submits a CSR for name, and returns true if the returned cert
+     *  verifies against the returned CA public key and carries the requested name. */
+    private static boolean enrollOverSocket(int port, String name) throws Exception {
+        KeyPair kp = rsa();
+        try (Socket sock = connectWithRetry("127.0.0.1", port, 3000);
+             Writer out = new OutputStreamWriter(sock.getOutputStream(), StandardCharsets.UTF_8);
+             BufferedReader in = new BufferedReader(new InputStreamReader(sock.getInputStream(), StandardCharsets.UTF_8))) {
+            out.write("CSR:" + Cert.csr(name, kp.getPublic()) + "\n");
+            out.flush();
+            String certLine = in.readLine();
+            String caPubLine = in.readLine();
+            if (certLine == null || caPubLine == null
+                    || !certLine.startsWith("CERT:") || !caPubLine.startsWith("CAPUB:")) {
+                return false;
+            }
+            Cert cert = Cert.parse(certLine.substring("CERT:".length()));
+            PublicKey caPub = Cert.publicKeyFromBase64(caPubLine.substring("CAPUB:".length()));
+            return cert.verify(caPub) && cert.name.equals(name);
+        }
+    }
+
+    private static int freePort() throws Exception {
+        try (ServerSocket s = new ServerSocket(0)) {
+            return s.getLocalPort();
+        }
+    }
+
+    private static Socket connectWithRetry(String host, int port, long timeoutMs) throws Exception {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (true) {
+            try {
+                return new Socket(host, port);
+            } catch (Exception e) {
+                if (System.currentTimeMillis() > deadline) {
+                    throw e;
+                }
+                Thread.sleep(50);
+            }
+        }
+    }
+
+    private static String b64(PublicKey key) {
+        return Base64.getEncoder().encodeToString(key.getEncoded());
     }
 
     // --- helpers ---------------------------------------------------------------------------

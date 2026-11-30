@@ -1,65 +1,112 @@
 package com.herrcult69.metm;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.security.PrivateKey;
+import java.security.PublicKey;
 import java.util.Base64;
 
 /**
- * Stage 4 (TotalFix): offline utility that stands in for a Certificate Authority. Generates its
- * own RSA key pair (used only for this run - never written to disk, exactly like a real CA's
- * signing key never leaves the CA), generates a separate RSA key pair for Alice and for Bob,
- * signs a {@link Cert} binding each name to its public key, and writes everything {@link
- * TotalFixAlice} / {@link TotalFixBob} need to a certs directory. See DESIGN.md, "Stage 4 -
- * TotalFix".
+ * Stage 4 (TotalFix): an online Certificate Authority. Unlike a real CA it uses the project's
+ * minimal {@code name:pubkey:sig} certificate format, but it behaves like one in the ways that
+ * matter: its signing key is <em>persistent</em> (generated once, kept in its own
+ * {@code certs/ca_private.key}, reused on every later run) and it <em>never sees a peer's private
+ * key</em>. Each party generates its own key pair locally (see {@link Enroll}) and sends only a
+ * CSR — {@code name + ":" + base64(public key)} — which the CA signs and returns.
  *
  * Run once, before the TotalFix demo, from the project root:
- * {@code java -cp target/classes com.herrcult69.metm.CertAuthority [outDir]}
- * ({@code outDir} defaults to {@code certs}.)
+ * {@code java -cp target/classes com.herrcult69.metm.CertAuthority [port] [certDir]}
+ * (defaults: port 7001, certDir {@code certs}). It writes {@code ca_public.key} and then serves
+ * enrollment requests until stopped.
  *
- * Writes:
- *   ca_public.key        - the CA's public key, base64, one line (both peers trust this on sight)
- *   alice.cert / bob.cert               - that peer's signed Cert (name:pubkeyB64:sigB64)
- *   alice_private.key / bob_private.key - that peer's own RSA private key, base64, one line
- *
- * Re-run any time to mint a fresh CA and fresh certs for both peers - there is nothing to
- * preserve between runs.
+ * Wire protocol (one request per connection):
+ *   client -> CA : {@code CSR:<name>:<base64 X.509 public key>}
+ *   CA -> client : {@code CERT:<serialized Cert>\nCAPUB:<base64 CA public key>}  (or {@code ERROR:<reason>})
  */
 public final class CertAuthority {
     private static final String TAG = "CA";
+    private static final int DEFAULT_PORT = 7001;
 
     private CertAuthority() {
     }
 
     public static void main(String[] args) throws Exception {
-        Path outDir = Path.of(args.length > 0 ? args[0] : "certs");
-        Files.createDirectories(outDir);
+        int port = args.length > 0 ? Integer.parseInt(args[0]) : DEFAULT_PORT;
+        Path certDir = Path.of(args.length > 1 ? args[1] : "certs");
 
+        KeyPair ca = loadOrCreateCaKeyPair(certDir);
+        Log.info(TAG, "CA key ready; ca_public.key is in " + certDir);
+
+        try (ServerSocket server = new ServerSocket(port)) {
+            Log.info(TAG, "listening for enrollment (CSR) requests on port " + port + " ...");
+            while (true) {
+                try (Socket socket = server.accept();
+                     BufferedReader in = new BufferedReader(
+                             new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+                     Writer out = new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8)) {
+                    String line = in.readLine();
+                    String response = handleCsrLine(line, ca);
+                    Log.info(TAG, "request from " + socket.getRemoteSocketAddress() + " -> "
+                            + response.split("\n", 2)[0]);
+                    out.write(response);
+                    out.write("\n");
+                    out.flush();
+                } catch (IOException e) {
+                    // One bad client must not take down the CA for everyone else.
+                    Log.error(TAG, "enrollment request failed: " + e.getMessage());
+                }
+            }
+        }
+    }
+
+    /** Loads the persistent CA key pair from {@code certDir} if present, otherwise generates it
+     *  and writes {@code ca_private.key} + {@code ca_public.key}. Reusing the key across runs is
+     *  what lets certificates issued earlier keep verifying later. */
+    static KeyPair loadOrCreateCaKeyPair(Path certDir) throws Exception {
+        Files.createDirectories(certDir);
+        Path privFile = certDir.resolve("ca_private.key");
+        Path pubFile = certDir.resolve("ca_public.key");
+        if (Files.exists(privFile) && Files.exists(pubFile)) {
+            PrivateKey caPriv = Cert.loadPrivateKey(privFile);
+            PublicKey caPub = Cert.loadCaPublicKey(pubFile);
+            return new KeyPair(caPub, caPriv);
+        }
         KeyPair ca = generateRsaKeyPair();
-        Log.info(TAG, "generated a CA key pair (private key exists only for this run, never written to disk)");
-
-        signAndWrite(outDir, "alice", "Alice", ca);
-        signAndWrite(outDir, "bob", "Bob", ca);
-
-        Path caPublicFile = outDir.resolve("ca_public.key");
-        Files.writeString(caPublicFile, Base64.getEncoder().encodeToString(ca.getPublic().getEncoded()));
-        Log.info(TAG, "wrote " + caPublicFile);
-        Log.info(TAG, "done - TotalFixAlice / TotalFixBob can now load their identities from " + outDir);
+        Files.writeString(privFile, Base64.getEncoder().encodeToString(ca.getPrivate().getEncoded()));
+        Files.writeString(pubFile, Base64.getEncoder().encodeToString(ca.getPublic().getEncoded()));
+        return ca;
     }
 
-    private static void signAndWrite(Path outDir, String fileStem, String name, KeyPair ca) throws Exception {
-        KeyPair keys = generateRsaKeyPair();
-        Cert cert = Cert.sign(name, keys.getPublic(), ca.getPrivate());
-
-        Path certFile = outDir.resolve(fileStem + ".cert");
-        Path keyFile = outDir.resolve(fileStem + "_private.key");
-        Files.writeString(certFile, cert.serialize());
-        Files.writeString(keyFile, Base64.getEncoder().encodeToString(keys.getPrivate().getEncoded()));
-        Log.info(TAG, "signed a certificate for " + name + " -> " + certFile + " / " + keyFile);
+    /** Signs one CSR line and returns the {@code CERT:...\nCAPUB:...} response, or an
+     *  {@code ERROR:...} line for a missing/malformed request. Never throws to the caller, so the
+     *  accept loop keeps serving. */
+    static String handleCsrLine(String csrLine, KeyPair ca) {
+        try {
+            if (csrLine == null || !csrLine.startsWith("CSR:")) {
+                return "ERROR:expected a CSR: line";
+            }
+            Cert cert = Cert.signCsr(csrLine.substring("CSR:".length()), ca.getPrivate());
+            String caPub = Base64.getEncoder().encodeToString(ca.getPublic().getEncoded());
+            return "CERT:" + cert.serialize() + "\nCAPUB:" + caPub;
+        } catch (IllegalArgumentException e) {
+            return "ERROR:malformed CSR (" + e.getMessage() + ")";
+        } catch (GeneralSecurityException e) {
+            return "ERROR:signing failed (" + e.getMessage() + ")";
+        }
     }
 
-    private static KeyPair generateRsaKeyPair() throws Exception {
+    private static KeyPair generateRsaKeyPair() throws GeneralSecurityException {
         KeyPairGenerator kpg = KeyPairGenerator.getInstance("RSA");
         kpg.initialize(2048);
         return kpg.generateKeyPair();
