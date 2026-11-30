@@ -9,9 +9,12 @@ import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.PublicKey;
+import java.security.interfaces.RSAPrivateCrtKey;
+import java.security.spec.RSAPublicKeySpec;
 import java.util.Arrays;
 import java.util.Base64;
 
@@ -34,6 +37,7 @@ public final class PkiSelfTest {
         task1_certCsrHelpers();
         task2_nameCheck();
         task3_caServer();
+        task4_enroll();
 
         System.out.println();
         if (failures == 0) {
@@ -178,6 +182,44 @@ public final class PkiSelfTest {
 
     private static String b64(PublicKey key) {
         return Base64.getEncoder().encodeToString(key.getEncoded());
+    }
+
+    // --- Task 4: Enroll client (local keygen + CSR submission) -----------------------------
+
+    private static void task4_enroll() throws Exception {
+        int port = freePort();
+        Path caDir = Files.createTempDirectory("metm-ca");
+        Thread server = new Thread(() -> {
+            try {
+                CertAuthority.main(new String[]{String.valueOf(port), caDir.toString()});
+            } catch (Exception ignored) {
+            }
+        }, "ca-server-enroll");
+        server.setDaemon(true);
+        server.start();
+
+        // enroll_end_to_end: files written, cert verifies against the CA, and the cert's public
+        // key matches the locally-kept private key (a self-consistent enrolled identity).
+        Path aliceDir = Files.createTempDirectory("metm-alice");
+        Enroll.enroll("Alice", "127.0.0.1", port, aliceDir);
+        boolean filesExist = Files.exists(aliceDir.resolve("alice_private.key"))
+                && Files.exists(aliceDir.resolve("alice.cert"))
+                && Files.exists(aliceDir.resolve("ca_public.key"));
+        Cert cert = Cert.loadFromFile(aliceDir.resolve("alice.cert"));
+        PublicKey caPub = Cert.loadCaPublicKey(aliceDir.resolve("ca_public.key"));
+        RSAPrivateCrtKey priv = (RSAPrivateCrtKey) Cert.loadPrivateKey(aliceDir.resolve("alice_private.key"));
+        PublicKey derivedFromPriv = KeyFactory.getInstance("RSA")
+                .generatePublic(new RSAPublicKeySpec(priv.getModulus(), priv.getPublicExponent()));
+        boolean consistent = cert.name.equals("Alice")
+                && cert.verify(caPub)
+                && samePublicKey(derivedFromPriv, cert.publicKey());
+        check(filesExist && consistent, "enroll_end_to_end");
+
+        // enroll_twice_ok: re-running into the same dir still yields a cert that verifies.
+        Enroll.enroll("Alice", "127.0.0.1", port, aliceDir);
+        Cert cert2 = Cert.loadFromFile(aliceDir.resolve("alice.cert"));
+        PublicKey caPub2 = Cert.loadCaPublicKey(aliceDir.resolve("ca_public.key"));
+        check(cert2.verify(caPub2) && cert2.name.equals("Alice"), "enroll_twice_ok");
     }
 
     // --- helpers ---------------------------------------------------------------------------
