@@ -72,8 +72,8 @@ final class TotalFixPeer {
             byte[] sessionKey;
             try {
                 sessionKey = initiator
-                        ? initiatorHandshake(tag, in, out, ownCert, ownPrivateKey, caPublicKey)
-                        : responderHandshake(tag, in, out, ownCert, ownPrivateKey, caPublicKey);
+                        ? initiatorHandshake(tag, in, out, peerName, ownCert, ownPrivateKey, caPublicKey)
+                        : responderHandshake(tag, in, out, peerName, ownCert, ownPrivateKey, caPublicKey);
             } catch (CertVerificationException e) {
                 Log.error(tag, "*** CERT CHECK FAILED *** " + e.getMessage());
                 Log.error(tag, "aborting - refusing to continue without a certificate we can verify");
@@ -150,14 +150,15 @@ final class TotalFixPeer {
 
     /** Alice's side: send our cert first, then read+verify the peer's, then send the session key. */
     static byte[] initiatorHandshake(String tag, BufferedReader in, PrintWriter out,
-            Cert ownCert, PrivateKey ownPrivateKey, PublicKey caPublicKey) throws IOException {
+            String expectedPeerName, Cert ownCert, PrivateKey ownPrivateKey, PublicKey caPublicKey)
+            throws IOException {
         out.println("CERT:" + ownCert.serialize());
         Log.info(tag, "sent our CA-signed certificate for \"" + ownCert.name + "\"");
 
         Cert peerCert = readCertLine(in);
-        if (!peerCert.verify(caPublicKey)) {
-            throw new CertVerificationException(
-                    "peer's certificate for \"" + peerCert.name + "\" does not verify against the CA");
+        String certError = Cert.validationError(peerCert, expectedPeerName, caPublicKey);
+        if (certError != null) {
+            throw new CertVerificationException("peer's " + certError);
         }
         Log.info(tag, "verified peer's CA-signed certificate for \"" + peerCert.name + "\"");
         PublicKey peerPublicKey = peerCert.publicKey();
@@ -171,11 +172,12 @@ final class TotalFixPeer {
 
     /** Bob's side: read+verify the peer's cert first, then send ours, then read the session key. */
     static byte[] responderHandshake(String tag, BufferedReader in, PrintWriter out,
-            Cert ownCert, PrivateKey ownPrivateKey, PublicKey caPublicKey) throws IOException {
+            String expectedPeerName, Cert ownCert, PrivateKey ownPrivateKey, PublicKey caPublicKey)
+            throws IOException {
         Cert peerCert = readCertLine(in);
-        if (!peerCert.verify(caPublicKey)) {
-            throw new CertVerificationException(
-                    "peer's certificate for \"" + peerCert.name + "\" does not verify against the CA");
+        String certError = Cert.validationError(peerCert, expectedPeerName, caPublicKey);
+        if (certError != null) {
+            throw new CertVerificationException("peer's " + certError);
         }
         Log.info(tag, "verified peer's CA-signed certificate for \"" + peerCert.name + "\"");
 

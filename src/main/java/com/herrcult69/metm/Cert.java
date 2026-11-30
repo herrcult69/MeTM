@@ -90,6 +90,20 @@ final class Cert {
         return sign(parts[0], publicKeyFromBase64(parts[1]), caPrivateKey);
     }
 
+    /** Returns {@code null} if {@code peerCert} is signed by the CA <em>and</em> its name is
+     *  exactly {@code expectedName}; otherwise a human-readable reason it must be rejected. A
+     *  valid CA signature alone is not enough: a certificate the CA signed for some other name
+     *  must not be accepted as the expected peer. */
+    static String validationError(Cert peerCert, String expectedName, PublicKey caPublicKey) {
+        if (!peerCert.verify(caPublicKey)) {
+            return "certificate for \"" + peerCert.name + "\" does not verify against the CA";
+        }
+        if (!peerCert.name.equals(expectedName)) {
+            return "certificate is for \"" + peerCert.name + "\", expected \"" + expectedName + "\"";
+        }
+        return null;
+    }
+
     String serialize() {
         return name + ":"
                 + Base64.getEncoder().encodeToString(pubkeyEncoded) + ":"

@@ -22,6 +22,7 @@ public final class PkiSelfTest {
 
     public static void main(String[] args) throws Exception {
         task1_certCsrHelpers();
+        task2_nameCheck();
 
         System.out.println();
         if (failures == 0) {
@@ -59,6 +60,27 @@ public final class PkiSelfTest {
             threw = true;
         }
         check(threw, "signCsr_rejects_malformed");
+    }
+
+    // --- Task 2: peer-certificate name check -----------------------------------------------
+
+    private static void task2_nameCheck() throws Exception {
+        KeyPair ca = rsa();
+        KeyPair bob = rsa();
+
+        Cert bobCert = Cert.signCsr(Cert.csr("Bob", bob.getPublic()), ca.getPrivate());
+        check(Cert.validationError(bobCert, "Bob", ca.getPublic()) == null,
+                "namecheck_accepts_matching");
+
+        Cert malloryCert = Cert.signCsr(Cert.csr("Mallory", bob.getPublic()), ca.getPrivate());
+        check(Cert.validationError(malloryCert, "Bob", ca.getPublic()) != null,
+                "namecheck_rejects_wrong_name");
+
+        // A cert claiming "Bob" but signed by a non-CA key (Cert.forge).
+        KeyPair trudy = rsa();
+        Cert forged = Cert.forge("Bob", bob.getPublic(), trudy.getPrivate());
+        check(Cert.validationError(forged, "Bob", ca.getPublic()) != null,
+                "namecheck_rejects_bad_signature");
     }
 
     // --- helpers ---------------------------------------------------------------------------
