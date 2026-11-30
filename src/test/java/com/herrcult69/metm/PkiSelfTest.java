@@ -44,6 +44,7 @@ public final class PkiSelfTest {
         task3_caServer();
         task4_enroll();
         task5_endToEndHandshake();
+        reviewFixes_regressions();
 
         System.out.println();
         if (failures == 0) {
@@ -274,6 +275,7 @@ public final class PkiSelfTest {
                 } catch (Exception ignored) {
                 }
             }, "bob-handshake");
+            bobT.setDaemon(true);
             bobT.start();
             byte[] aliceKey = TotalFixPeer.initiatorHandshake("Alice", aliceIn, aliceOut, "Bob",
                     aliceCert, alicePriv, caPub);
@@ -299,6 +301,7 @@ public final class PkiSelfTest {
                 } catch (Exception ignored) {
                 }
             }, "mallory-handshake");
+            malT.setDaemon(true);
             malT.start();
             boolean rejected = false;
             try {
@@ -310,6 +313,106 @@ public final class PkiSelfTest {
             malT.join(3000);
             check(rejected, "handshake_rejects_wrong_name");
         }
+    }
+
+    // --- Regression checks for code-review findings #1/#2/#3 -------------------------------
+
+    private static void reviewFixes_regressions() throws Exception {
+        // #1: a CSR whose base64 decodes but is not an X.509 key must get an ERROR, not crash.
+        KeyPair ca = CertAuthority.loadOrCreateCaKeyPair(Files.createTempDirectory("metm-ca"));
+        boolean noThrow = true;
+        String r1 = "", r2 = "";
+        try {
+            r1 = CertAuthority.handleCsrLine("CSR:Bob:QUJD", ca); // "ABC" base64, not a key
+            r2 = CertAuthority.handleCsrLine("CSR:Bob:", ca);     // empty pubkey
+        } catch (Throwable t) {
+            noThrow = false;
+        }
+        check(noThrow && r1.startsWith("ERROR:") && r2.startsWith("ERROR:"), "ca_rejects_nonkey_csr");
+
+        // #1 (integration): the server survives such a request and still serves a later enrollment.
+        int port = freePort();
+        Path caDir = Files.createTempDirectory("metm-ca");
+        Thread srv = new Thread(() -> {
+            try {
+                CertAuthority.main(new String[]{String.valueOf(port), caDir.toString()});
+            } catch (Exception ignored) {
+            }
+        }, "ca-server-survive");
+        srv.setDaemon(true);
+        srv.start();
+        connectWithRetry("127.0.0.1", port, 3000).close();
+        try (Socket s = new Socket("127.0.0.1", port);
+             Writer o = new OutputStreamWriter(s.getOutputStream(), StandardCharsets.UTF_8);
+             BufferedReader i = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8))) {
+            o.write("CSR:Bob:QUJD\n");
+            o.flush();
+            i.readLine();
+        } catch (IOException ignored) {
+        }
+        Path survDir = Files.createTempDirectory("metm-alice");
+        boolean survived;
+        try {
+            Enroll.enroll("Alice", "127.0.0.1", port, survDir);
+            survived = Files.exists(survDir.resolve("alice.cert"));
+        } catch (Exception e) {
+            survived = false;
+        }
+        check(survived, "ca_survives_bad_request");
+
+        // #2: a client that connects and sends nothing must not block all other enrollments.
+        int port2 = freePort();
+        Path caDir2 = Files.createTempDirectory("metm-ca");
+        Thread srv2 = new Thread(() -> {
+            try {
+                CertAuthority.main(new String[]{String.valueOf(port2), caDir2.toString()});
+            } catch (Exception ignored) {
+            }
+        }, "ca-server-timeout");
+        srv2.setDaemon(true);
+        srv2.start();
+        Socket silent = connectWithRetry("127.0.0.1", port2, 3000); // connected, sends nothing
+        Path recDir = Files.createTempDirectory("metm-alice");
+        boolean[] done = {false};
+        Thread et = new Thread(() -> {
+            try {
+                Enroll.enroll("Alice", "127.0.0.1", port2, recDir);
+                done[0] = Files.exists(recDir.resolve("alice.cert"));
+            } catch (Exception ignored) {
+            }
+        }, "enroll-after-silent");
+        et.setDaemon(true);
+        et.start();
+        et.join(8000);
+        silent.close();
+        check(done[0], "ca_recovers_from_silent_client");
+
+        // #3: a failed enrollment (CA unreachable) must not clobber an existing identity.
+        int port3 = freePort();
+        Path caDir3 = Files.createTempDirectory("metm-ca");
+        Thread srv3 = new Thread(() -> {
+            try {
+                CertAuthority.main(new String[]{String.valueOf(port3), caDir3.toString()});
+            } catch (Exception ignored) {
+            }
+        }, "ca-server-preserve");
+        srv3.setDaemon(true);
+        srv3.start();
+        connectWithRetry("127.0.0.1", port3, 3000).close();
+        Path idDir = Files.createTempDirectory("metm-alice");
+        Enroll.enroll("Alice", "127.0.0.1", port3, idDir); // good identity
+        int deadPort = freePort(); // nothing listening here
+        boolean threw = false;
+        try {
+            Enroll.enroll("Alice", "127.0.0.1", deadPort, idDir); // must fail
+        } catch (Exception e) {
+            threw = true;
+        }
+        Cert cert = Cert.loadFromFile(idDir.resolve("alice.cert"));
+        RSAPrivateCrtKey priv = (RSAPrivateCrtKey) Cert.loadPrivateKey(idDir.resolve("alice_private.key"));
+        PublicKey derived = KeyFactory.getInstance("RSA")
+                .generatePublic(new RSAPublicKeySpec(priv.getModulus(), priv.getPublicExponent()));
+        check(threw && samePublicKey(derived, cert.publicKey()), "enroll_failure_preserves_identity");
     }
 
     // --- helpers ---------------------------------------------------------------------------

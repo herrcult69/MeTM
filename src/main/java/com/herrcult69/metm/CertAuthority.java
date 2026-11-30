@@ -37,6 +37,7 @@ import java.util.Base64;
 public final class CertAuthority {
     private static final String TAG = "CA";
     private static final int DEFAULT_PORT = 7001;
+    private static final int SOCKET_TIMEOUT_MS = 3000; // a client that sends nothing is dropped
 
     private CertAuthority() {
     }
@@ -55,6 +56,7 @@ public final class CertAuthority {
                      BufferedReader in = new BufferedReader(
                              new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
                      Writer out = new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8)) {
+                    socket.setSoTimeout(SOCKET_TIMEOUT_MS); // a silent client can't block the loop
                     String line = in.readLine();
                     String response = handleCsrLine(line, ca);
                     Log.info(TAG, "request from " + socket.getRemoteSocketAddress() + " -> "
@@ -62,9 +64,11 @@ public final class CertAuthority {
                     out.write(response);
                     out.write("\n");
                     out.flush();
-                } catch (IOException e) {
-                    // One bad client must not take down the CA for everyone else.
-                    Log.error(TAG, "enrollment request failed: " + e.getMessage());
+                } catch (RuntimeException | IOException e) {
+                    // No single request — slow, silent, malformed, or hostile — may take down the
+                    // CA for everyone else. A read timeout (IOException) or an unexpected runtime
+                    // error is logged and the loop moves on to the next client.
+                    Log.error(TAG, "enrollment request failed: " + e);
                 }
             }
         }

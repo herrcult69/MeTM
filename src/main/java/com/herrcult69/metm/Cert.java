@@ -75,7 +75,10 @@ final class Cert {
             KeyFactory kf = KeyFactory.getInstance("RSA");
             return kf.generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(base64X509)));
         } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("malformed public key", e);
+            // Bad base64 or bytes that are not an X.509 RSA key: that is malformed *input*
+            // (e.g. a hostile CSR), not an illegal program state, so callers can treat it like
+            // any other malformed request instead of it escaping as an unchecked crash.
+            throw new IllegalArgumentException("malformed public key", e);
         }
     }
 

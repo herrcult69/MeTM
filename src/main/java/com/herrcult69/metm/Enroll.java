@@ -57,11 +57,15 @@ public final class Enroll {
         Files.createDirectories(certDir);
         String stem = name.toLowerCase(Locale.ROOT);
 
+        // Generate the key pair in memory and complete the whole CA round-trip BEFORE writing
+        // anything to disk. A failed or rejected enrollment (CA down, ERROR response, malformed
+        // reply) must leave any existing identity in certDir untouched, rather than clobbering the
+        // private key with a fresh one whose public half the old cert no longer matches.
         KeyPair keys = generateRsaKeyPair();
-        Path privFile = certDir.resolve(stem + "_private.key");
-        Files.writeString(privFile, Base64.getEncoder().encodeToString(keys.getPrivate().getEncoded()));
-        Log.info(TAG, "generated our key pair; private key stays local in " + privFile);
+        Log.info(TAG, "generated our key pair locally (private key has not left this machine)");
 
+        Cert cert;
+        String caPubB64;
         try (Socket sock = new Socket(caHost, caPort);
              Writer out = new OutputStreamWriter(sock.getOutputStream(), StandardCharsets.UTF_8);
              BufferedReader in = new BufferedReader(
@@ -77,12 +81,17 @@ public final class Enroll {
             if (!certLine.startsWith("CERT:") || caPubLine == null || !caPubLine.startsWith("CAPUB:")) {
                 throw new IOException("unexpected CA response: " + certLine);
             }
-
-            Cert cert = Cert.parse(certLine.substring("CERT:".length()));
-            Files.writeString(certDir.resolve(stem + ".cert"), cert.serialize());
-            Files.writeString(certDir.resolve("ca_public.key"), caPubLine.substring("CAPUB:".length()));
-            Log.info(TAG, "enrolled \"" + name + "\"; wrote " + stem + ".cert and ca_public.key to " + certDir);
+            cert = Cert.parse(certLine.substring("CERT:".length()));
+            caPubB64 = caPubLine.substring("CAPUB:".length());
         }
+
+        // Only now, with a valid cert in hand, commit all three files.
+        Files.writeString(certDir.resolve(stem + "_private.key"),
+                Base64.getEncoder().encodeToString(keys.getPrivate().getEncoded()));
+        Files.writeString(certDir.resolve(stem + ".cert"), cert.serialize());
+        Files.writeString(certDir.resolve("ca_public.key"), caPubB64);
+        Log.info(TAG, "enrolled \"" + name + "\"; wrote " + stem + "_private.key, " + stem
+                + ".cert and ca_public.key to " + certDir);
     }
 
     private static KeyPair generateRsaKeyPair() throws GeneralSecurityException {
