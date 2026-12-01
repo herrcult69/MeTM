@@ -345,15 +345,7 @@ Neither Alice nor Bob detects the modification. Alice believes she sent an autho
 
 \begin{figure}[H]
     \centering
-    \fbox{
-        \parbox[c][4.5cm][c]{0.85\textwidth}{
-            \centering
-            \textbf{Figure Placeholder: Wireshark TCP Stream Capture (Act 0)}\\
-            \vspace{0.3cm}
-            \small Shows clear-text conversation between Alice and Bob routed through Trudy.\\
-            Every character of the chat payload is visible on the wire with zero encryption.
-        }
-    }
+    \includegraphics[width=0.9\textwidth]{act0_wireshark.png}
     \caption{Wireshark TCP Stream Reconstruction Displaying Plaintext Interception}
     \label{fig:act0_wireshark}
 \end{figure}
@@ -474,21 +466,12 @@ The per-message 16-byte random IV ensures semantic security against passive eave
 \end{lstlisting}
 Bob keeps the connection open, but discards the tampered line. The receiver never decrypts modified data with AES, protecting the endpoint against padding oracle exploits.
 
-\textbf{3. Replay Attack Success:} When Trudy executes \texttt{/replay} after Alice's first \texttt{"Hello"} has already been relayed, the identical, previously valid Base64 frame is sent to Bob a second time. Because the replayed frame is an exact copy of a previously valid transmission, its HMAC tag matches the IV and ciphertext. Bob's verification check succeeds, and the duplicate message is decrypted and printed to Bob's screen with no tamper alert (real capture: Bob logs \texttt{[Alice @ ...] << Hello} twice in a row, once for the genuine send and once for the replay, with no \texttt{*** TAMPER DETECTED ***} between them). Figure~\ref{fig:act1_logs} shows the placeholder for the console execution logs of Act~1.
+\textbf{3. Replay Attack Success:} When Trudy executes \texttt{/replay} after Alice's first \texttt{"Hello"} has already been relayed, the identical, previously valid Base64 frame is sent to Bob a second time. Because the replayed frame is an exact copy of a previously valid transmission, its HMAC tag matches the IV and ciphertext. Bob's verification check succeeds, and the duplicate message is decrypted and printed to Bob's screen with no tamper alert (real capture: Bob logs \texttt{[Alice @ ...] << Hello} twice in a row, once for the genuine send and once for the replay, with no \texttt{*** TAMPER DETECTED ***} between them). Figure~\ref{fig:act1_logs} shows Trudy's relay console during the Act~1 run: every relayed line is unreadable Base64 ciphertext.
 
 \begin{figure}[H]
     \centering
-    \fbox{
-        \parbox[c][4.5cm][c]{0.85\textwidth}{
-            \centering
-            \textbf{Figure Placeholder: Console Logs for Act 1 Demonstration}\\
-            \vspace{0.3cm}
-            \small Displays unreadable Base64 ciphertext in Trudy's terminal,\\
-            the \texttt{*** TAMPER DETECTED ***} alert on bit-flipping,\\
-            and duplicate message acceptance during \texttt{/replay}.
-        }
-    }
-    \caption{Console Execution Logs Demonstrating Tamper Rejection and Replay Success}
+    \includegraphics[width=0.9\textwidth]{act1_console.png}
+    \caption{Trudy's Relay Console Showing Base64 Ciphertext in Place of Plaintext}
     \label{fig:act1_logs}
 \end{figure}
 
