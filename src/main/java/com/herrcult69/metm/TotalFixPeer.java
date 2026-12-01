@@ -63,7 +63,7 @@ final class TotalFixPeer {
      */
     static void chat(String tag, Socket socket, String peerName, boolean initiator,
             Cert ownCert, PrivateKey ownPrivateKey, PublicKey caPublicKey) throws IOException {
-        try (Socket s = socket;
+        try (socket;
              BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
              PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
              BufferedReader keyboard = new BufferedReader(new InputStreamReader(System.in))) {
@@ -72,7 +72,7 @@ final class TotalFixPeer {
             byte[] sessionKey;
             try {
                 sessionKey = initiator
-                        ? initiatorHandshake(tag, in, out, peerName, ownCert, ownPrivateKey, caPublicKey)
+                        ? initiatorHandshake(tag, in, out, peerName, ownCert, caPublicKey)
                         : responderHandshake(tag, in, out, peerName, ownCert, ownPrivateKey, caPublicKey);
             } catch (CertVerificationException e) {
                 Log.error(tag, "*** CERT CHECK FAILED *** " + e.getMessage());
@@ -150,7 +150,7 @@ final class TotalFixPeer {
 
     /** Alice's side: send our cert first, then read+verify the peer's, then send the session key. */
     static byte[] initiatorHandshake(String tag, BufferedReader in, PrintWriter out,
-            String expectedPeerName, Cert ownCert, PrivateKey ownPrivateKey, PublicKey caPublicKey)
+            String expectedPeerName, Cert ownCert, PublicKey caPublicKey)
             throws IOException {
         out.println("CERT:" + ownCert.serialize());
         Log.info(tag, "sent our CA-signed certificate for \"" + ownCert.name + "\"");

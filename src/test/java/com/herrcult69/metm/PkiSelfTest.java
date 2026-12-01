@@ -253,7 +253,6 @@ public final class PkiSelfTest {
         Enroll.enroll("Mallory", "127.0.0.1", port, malloryDir);
 
         Cert aliceCert = Cert.loadFromFile(aliceDir.resolve("alice.cert"));
-        PrivateKey alicePriv = Cert.loadPrivateKey(aliceDir.resolve("alice_private.key"));
         Cert bobCert = Cert.loadFromFile(bobDir.resolve("bob.cert"));
         PrivateKey bobPriv = Cert.loadPrivateKey(bobDir.resolve("bob_private.key"));
         Cert malloryCert = Cert.loadFromFile(malloryDir.resolve("mallory.cert"));
@@ -279,7 +278,7 @@ public final class PkiSelfTest {
             bobT.setDaemon(true);
             bobT.start();
             byte[] aliceKey = TotalFixPeer.initiatorHandshake("Alice", aliceIn, aliceOut, "Bob",
-                    aliceCert, alicePriv, caPub);
+                    aliceCert, caPub);
             bobT.join(3000);
             check(aliceKey != null && aliceKey.length == 32
                             && bobKey[0] != null && Arrays.equals(aliceKey, bobKey[0]),
@@ -307,7 +306,7 @@ public final class PkiSelfTest {
             boolean rejected = false;
             try {
                 TotalFixPeer.initiatorHandshake("Alice", aliceIn, aliceOut, "Bob",
-                        aliceCert, alicePriv, caPub);
+                        aliceCert, caPub);
             } catch (IOException e) {
                 rejected = true;
             }
