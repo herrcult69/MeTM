@@ -1,0 +1,892 @@
+
+\documentclass[12pt,a4paper]{report}
+
+% =========================================================
+% PACKAGES
+% =========================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese,english]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{setspace}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, backgrounds}
+
+
+\geometry{
+    top=2.5cm,
+    bottom=2.5cm,
+    left=3cm,
+    right=2.5cm
+}
+
+\setstretch{1.25}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    urlcolor=blue,
+    citecolor=black
+}
+
+\titleclass{\chapter}{straight}
+
+\titleformat{\chapter}[hang]
+  {\normalfont\bfseries\Large}
+  {\chaptername\ \thechapter}
+  {10pt}
+  {\Large}
+
+\titleformat{\section}
+  {\normalfont\bfseries\large}
+  {\thesection}
+  {1em}
+  {}
+
+\titleformat{\subsection}
+  {\normalfont\large\itshape}
+  {\thesubsection}
+  {1em}
+  {}
+\titlespacing*{\chapter}{0pt}{20pt}{20pt}
+
+% =========================================================
+% CODE STYLE
+% =========================================================
+\definecolor{codegreen}{rgb}{0,0.5,0}
+\definecolor{codegray}{rgb}{0.45,0.45,0.45}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.96,0.96,0.96}
+
+\lstdefinestyle{pythonstyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{blue},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\small,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=8pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=4,
+    frame=single
+}
+
+\lstset{style=pythonstyle}
+
+% =========================================================
+% PROJECT INFORMATION -- EDIT THESE VALUES
+% =========================================================
+\newcommand{\projecttitle}{Man-in-the-Middle Attack Simulation}
+\newcommand{\coursename}{IT Security}
+\newcommand{\instructor}{Dr. Thai Chuyen Dai Chan}
+\newcommand{\faculty}{Faculty of Electrical and Computer Engineering}
+\newcommand{\university}{Vietnamese-German University}
+
+
+\begin{document}
+
+% =========================================================
+% TITLE PAGE
+% =========================================================
+\begin{titlepage}
+    \centering
+
+
+    % Put your logo file in the same folder and name it vgu_logo.png
+    % If you do not have it yet, leave the placeholder box.
+    \begin{flushleft}
+    \IfFileExists{vgu_logo.png}{
+        \includegraphics[width=6cm]{vgu_logo.png}
+    }{
+        \fbox{
+            \parbox[c][3cm][c]{6cm}{
+                \centering
+                \textbf{Place VGU Logo Here}\\
+                \small vgu\_logo.png
+            }
+        }
+    }
+    \end{flushleft}
+
+    {\Large \textbf{\university} \par}
+    \vspace{0.2cm}
+    {\large \faculty \par}
+    \vspace{0.8cm}
+
+    {\Large \textbf{BONUS PROJECT} \par}
+    \vspace{0.2cm}
+
+    {\LARGE \bfseries \projecttitle \par}
+
+    \vspace{1cm}
+
+    \begin{tabular}{rl}
+        \textbf{Course Title:} & \coursename \\
+        \textbf{Instructor:} & \instructor \\
+    \end{tabular}
+
+    \vspace{1.5cm}
+
+    {\large \textbf{Group Members} \par}
+    \vspace{0.5cm}
+
+    \renewcommand{\arraystretch}{1.5}
+    \begin{tabular}{|c|p{6cm}|p{4cm}|}
+        \hline
+        \textbf{No.} & \textbf{Name} & \textbf{Student ID} \\
+        \hline
+        1 & Trần Ninh Nhật Minh & 10423077 \\
+        \hline
+        2 & Lê Huỳnh Văn Hoá & 10423041 \\
+        \hline
+        3 & Ninh Hoàng Quân & 10423097 \\
+        \hline
+        4 & Nguyễn Duy Khánh & 10423056 \\
+        \hline
+    \end{tabular}
+
+
+
+\end{titlepage}
+
+% =========================================================
+% FRONT MATTER
+% =========================================================
+\pagenumbering{arabic}
+
+\tableofcontents
+\newpage
+
+\chapter{Introduction and System Architecture}
+
+\section{Problem Statement and Objectives}
+Modern network communication relies heavily on TCP/IP to deliver data reliably between endpoints. However, reliability is not security. An ordinary TCP socket application guarantees ordered, error-checked byte delivery, yet it provides zero cryptographic protection on its own: it offers no confidentiality (anyone on the path can read the traffic), no integrity (anyone on the path can modify, drop, or inject bytes undetected), and no authentication (neither endpoint has proof of who is actually on the other side of the connection).
+
+On a shared or untrusted local area network (LAN)—such as a campus Wi-Fi network, corporate segment, or public hotspot—this lack of built-in security becomes immediately exploitable one layer below TCP, in the Address Resolution Protocol (ARP). Because ARP performs no authentication, an attacker sharing the same local segment can send forged ARP replies to redirect traffic between two victims through the attacker's own machine without breaking connectivity. Once positioned in the middle, the attacker achieves complete control over any unprotected application-layer protocol running on top.
+
+The objective of the MeTM (Man-in-the-Middle) project is to design, implement, and demonstrate a progressive 4-stage security ladder on top of a real client/server TCP chat application. Rather than jumping directly to a finished protocol, the project builds four complete, runnable stages—each adding one security mechanism, testing it against a live attacker, exposing its exact remaining weakness, and motivating the next layer of defense:
+
+\begin{itemize}
+    \item \textbf{Act 0:} the baseline vulnerability of plaintext TCP communication under an active Man-in-the-Middle (MITM) relay
+    \item \textbf{Act 1:} introduce confidentiality and integrity via authenticated symmetric encryption (AES-256-CBC + HMAC-SHA256) to defeat a passive/dumb relay
+    \item \textbf{Act 2:} expose the limits of unauthenticated encryption by attacking an over-the-wire RSA key exchange with an active public-key substitution attack
+    \item \textbf{Act 3:} close the authentication gap using a Certificate Authority (CA) that signs enrollment requests (each party generates its own key pair) and digitally signed certificates verified with a mutual nonce-and-proof handshake, while explicitly identifying residual real-world limitations
+\end{itemize}
+
+\section{System Overview}
+\subsection{Roles in the System}
+Every demonstration in MeTM involves three independent processes communicating over TCP sockets (Bob must be listening before Alice connects):
+\begin{itemize}
+    \item \textbf{Bob (Server / Responder):} Listens on a designated TCP port (default 9000), accepts an incoming connection, and exchanges full-duplex text messages with Alice.
+    \item \textbf{Alice (Client / Initiator):} Dials Bob's IP address and port to initiate the chat session (and, in later stages, initiates the cryptographic handshake).
+    \item \textbf{Trudy (Man-in-the-Middle Attacker):} Sits transparently between Alice and Bob via network-layer ARP spoofing and port redirection on a local LAN, with her relay listening on an internal port (default 6000). Alice always dials Bob's real address on port 9000; Trudy's relay port 6000 is internal to Trudy's machine and is reached only after network-level interception. Trudy maintains two separate TCP connections (one facing Alice, one facing Bob) and exposes an interactive operator console to eavesdrop, rewrite (/replace), drop (/drop), inject (/toalice, /tobob), corrupt (/bitflip), or replay (/replay) traffic in real time.
+\end{itemize}
+
+\subsection{Implementation and Design Choices}
+MeTM is implemented in Java 11 under the package com.herrcult69.metm using zero external dependencies—relying exclusively on standard JDK networking (java.net.Socket, ServerSocket) and standard Java Cryptography Architecture (javax.crypto, java.security) primitives. All stages share a common line-oriented chat loop terminated by the literal control line EOF END and a unified timestamped console logger (Log).
+
+Classes follow a consistent <Stage><Role> naming convention (e.g., BareboneAlice, EncryptedBob, KexTrudy, TotalFixPeer) so that each stage is a self-contained, independently runnable program rather than a conceptual diff.
+
+\section{System Architecture}
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=1.0\textwidth]{three_entities.png}
+    \caption{High-Level 3-Node System Architecture}
+    \label{fig:three-entities}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=1.0\textwidth]{work_flow.png}
+    \caption{4-Act Security Ladder}
+    \label{fig:work-flow}
+\end{figure}
+
+\chapter{Theoretical Foundations}
+\section{Core Security Properties and Network-Layer MITM}
+\subsection{Core Security Properties}
+Secure communication over an untrusted network rests on three distinct cryptographic guarantees. A central theme of the MeTM project is that these properties are independent: achieving one or two does not automatically provide the third.
+
+\begin{itemize}
+    \item \textbf{Confidentiality:} Ensures that transmitted data can only be read by the intended communicating parties. Even if an eavesdropper captures every packet on the wire, the content remains unintelligible without the secret decryption key. In MeTM, confidentiality is introduced in Act 1 via symmetric encryption (AES-256-CBC).
+    \item \textbf{Integrity:} Ensures that any unauthorized modification, truncation, or injection of data in transit is detected by the receiver. Encryption alone does not guarantee integrity—for example, CBC-mode ciphertexts are malleable and vulnerable to bit-flipping attacks. In MeTM, integrity is enforced using a keyed Message Authentication Code (HMAC-SHA256) in an Encrypt-then-MAC construction.
+    \item \textbf{Authentication:} Proves the identity of the remote party—verifying that a public key or session actually belongs to the intended peer (e.g., Bob) rather than an impersonator. Without authentication, strong confidentiality and integrity merely create a cryptographically secure channel to the wrong person, which is the exact vulnerability exploited in Act 2 and resolved in Act 3 via a Certificate Authority (CA). 
+\end{itemize}
+
+\subsection{How ARP Works and Why ARP Spoofing Succeeds}
+On an Ethernet or Wi-Fi local area network (LAN), hosts identify each other logically using Layer 3 IP addresses (e.g., 192.168.136.20), but actual frame delivery across the local link requires Layer 2 MAC addresses burned into each network interface card. The Address Resolution Protocol (ARP) bridges these two layers:
+
+\begin{itemize}
+    \item 1. When Alice wants to send a packet to Bob's IP address for the first time, she broadcasts an ARP Request across the local segment: "Who has \textbf{192.168.136.20}? Tell \textbf{192.168.136.1}."
+    \item 2. Bob responds with an ARP Reply: "I have \textbf{192.168.136.20}; it is at \textbf{<Bob's MAC>}."
+    \item 3. Alice records this IP-to-MAC mapping in her local \textbf{ARP cache} so subsequent frames can be addressed directly to Bob's MAC without repeating the lookup.
+\end{itemize}
+
+\textbf{The Vulnerability:} ARP was designed in 1982 for cooperative local networks and incorporates no authentication. It is also stateless: most operating systems accept unsolicited ARP replies—even when they never sent a corresponding request—and overwrite existing entries in their ARP cache with the latest mapping received.
+
+An attacker (Trudy) on the same LAN can exploit this through ARP spoofing (ARP cache poisoning):
+
+\begin{itemize}
+    \item Trudy sends forged ARP replies to Alice claiming \textit{"Bob's IP is at Trudy's MAC."}
+    \item Trudy sends forged ARP replies to Bob claiming \textit{"Alice's IP is at Trudy's MAC."}
+\end{itemize}
+
+Once both ARP caches are poisoned, every frame Alice addresses to Bob is delivered at Layer 2 to Trudy's network interface instead, and vice versa. To remain invisible rather than breaking connectivity (which would only cause a Denial-of-Service), Trudy enables IP forwarding (e.g., net.ipv4.ip\_forward=1) so packets are routed onward to their real destination after passing through her machine. Combined with local port redirection (e.g., iptables NAT REDIRECT), Trudy transparently terminates and relays the TCP stream between Alice and Bob.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=1.0\textwidth]{arp_spoofing.png}
+    \caption{ARP Cache Poisoning and Traffic Redirection}
+    \label{fig:arp_spoofing}
+\end{figure}
+
+\section{Symmetric, Integrity and Asymmetric Cryptography}
+\begin{itemize}
+    \item \textbf{AES-256-CBC \& Per-Message Random IVs:} MeTM encrypts chat lines using symmetric \textbf{AES-256-CBC} (\texttt{AES/CBC/PKCS5Padding}) for speed. Each message generates a fresh random \textbf{16-byte Initialization Vector (IV)} sent in the clear alongside the ciphertext, ensuring that identical plaintexts never produce identical ciphertexts. Because CBC mode is malleable (vulnerable to bit-flipping), encryption alone does not guarantee integrity.
+
+    \item \textbf{Encrypt-then-MAC (\texttt{HMAC-SHA256}) \& Key Separation:} To detect tampering and forgery, MeTM computes a 32-byte \textbf{HMAC-SHA256} tag over $\text{IV} \parallel \text{ciphertext}$, transmitting:
+    \[
+        \text{Base64}\!\left(\text{IV}_{16\text{B}} \parallel \text{AES-CBC}(K_{\text{enc}}, \text{msg}) \parallel \text{HMAC-SHA256}(K_{\text{mac}}, \text{IV} \parallel \text{ciphertext})\right)
+    \]
+    The receiver verifies the MAC \emph{before} decrypting (using constant-time comparison) and immediately drops invalid lines. Two independent keys are derived from the shared secret via domain-separated hashing---$K_{\text{enc}} = \text{SHA-256}(\text{"ENC:"} \parallel \text{secret})$ and $K_{\text{mac}} = \text{SHA-256}(\text{"MAC:"} \parallel \text{secret})$---so encryption and authentication never reuse the same key.
+
+    \item \textbf{Hybrid Encryption \& RSA-2048 OAEP:} Symmetric cryptography requires a pre-shared secret, whereas asymmetric cryptography (RSA) is too slow for bulk messages. MeTM combines both via \textbf{hybrid encryption}: \textbf{RSA-2048} is used once at handshake time to transport a random 32-byte session key ($K_S$), and AES+HMAC protects all subsequent chat lines. MeTM uses \textbf{RSA-OAEP} (\texttt{RSA/ECB/OAEPWithSHA-256AndMGF1Padding}) rather than deterministic textbook RSA, adding structured randomness so ciphertexts are non-deterministic and tampered key blobs fail decryption cleanly.
+\end{itemize}
+
+\section{Public Key Infrastructure (PKI) and Certificate Authorities}
+\begin{itemize}
+    \item \textbf{Identity-to-Key Binding via Digital Signatures:} A bare public key carries no proof of ownership. A \textbf{digital certificate} binds an entity's identity (e.g., \texttt{"Bob"}) to its public key using a digital signature computed with \texttt{SHA256withRSA}. The signer hashes the identity-and-key payload with SHA-256 and signs the digest using its RSA private key; anyone holding the signer's public key can verify that the binding is genuine and unaltered.
+
+    \item \textbf{Why a Trusted Third Party (CA) Is Required:} Without an external trust anchor, an active MITM can intercept and replace any unauthenticated public key in transit (a \emph{public-key substitution attack}). A \textbf{Certificate Authority (CA)} resolves this through \emph{enrollment}: each party generates its own key pair locally and sends the CA a certificate signing request (CSR) containing its name and public key; the CA signs the binding and returns the certificate together with the CA's public key (\texttt{ca\_public.key}), which is the only trust anchor participants need. The CA never sees any party's private key. During the handshake, both Alice and Bob verify the received certificate against the CA's public key before trusting it. Because an attacker does not possess the CA's private key, any forged or self-signed certificate fails signature verification immediately, turning silent compromise into a detected handshake failure.
+\end{itemize}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=1.0\textwidth]{overall_flow.png}
+    \caption{Overall End-to-End Cryptographic Flow}
+    \label{fig:overall_flow}
+\end{figure}
+% =========================================================
+% CHAPTER 3: ACT 0 -- BASELINE (PLAINTEXT CHAT & BASIC MITM)
+% =========================================================
+\chapter{Act 0 --- Baseline: Plaintext Chat and Basic MITM}
+
+\section{Protocol and Implementation}
+The baseline stage, named \texttt{Barebone}, implements a bidirectional chat application over standard TCP sockets. The system consists of three classes: \texttt{BareboneAlice}, \texttt{BareboneBob}, and \texttt{BarebonePeer}. \texttt{BareboneBob} acts as the server and listens on TCP port 9000. \texttt{BareboneAlice} operates as the client and connects directly to Bob's IP address. Once the TCP three-way handshake completes, both parties enter the interactive chat session managed by \texttt{BarebonePeer}.
+
+The wire protocol is text-based and line-oriented. When a user types a message, the application sends it across the socket as a raw UTF-8 string ending with a newline. The session terminates when either party sends the literal control line \texttt{EOF END}. The protocol includes no application-layer framing, no cryptographic handshake, and no identity validation. Each peer assumes that the host on the other end of the socket is the genuine communication partner.
+
+To allow full-duplex communication, \texttt{BarebonePeer} uses two concurrent threads of execution. The main application thread reads user input line-by-line from standard input (\texttt{System.in}) and writes it directly to the socket output stream using a Java \texttt{PrintWriter}. Simultaneously, a background daemon thread named \texttt{reader} blocks on \texttt{BufferedReader.readLine()} to receive incoming messages from the socket and print them to the console. The reader thread logs each incoming line, reports a dropped connection as an error, and exits cleanly when it sees \texttt{EOF END}; the main thread trims each typed line, sends it, and exits after sending \texttt{EOF END}.
+
+\section{Attack Scenario}
+In this baseline scenario, an attacker named Trudy positions herself directly between Alice and Bob. Following the ARP cache poisoning and packet forwarding principles established in Section~2.1, Trudy redirects local network traffic through her host (Badge~1 in Figure~\ref{fig:pipeline_ch3_ch4}). Next, Trudy installs an \texttt{iptables} NAT rule on her machine to redirect incoming TCP traffic destined for Bob's port 9000 into her local relay port 6000 (Badge~2 in Figure~\ref{fig:pipeline_ch3_ch4}):
+\begin{lstlisting}[language=bash]
+sudo iptables -t nat -A PREROUTING -p tcp -d 192.168.136.20 --dport 9000 -j REDIRECT --to-port 6000
+\end{lstlisting}
+
+Alice always dials Bob's real address on port 9000. Because of the interception, her TCP connection terminates at \texttt{BareboneTrudy}, which listens on port 6000 (an internal port of Trudy's machine). \texttt{BareboneTrudy} accepts Alice's connection, opens an outbound connection to Bob on port 9000, and bridges the two sockets.
+
+\texttt{BareboneTrudy} forwards data between the endpoints using two worker threads, named \texttt{a2b} (Alice to Bob) and \texttt{b2a} (Bob to Alice). Each thread reads lines from one socket and forwards them to the other. Because the data travels in clear text, Trudy inspects message content in real time. In addition, \texttt{BareboneTrudy} runs an interactive console that lets the attacker tamper with traffic in real time (Badge~3 in Figure~\ref{fig:pipeline_ch3_ch4}):
+\begin{itemize}
+    \item \texttt{/replace <find>=<replace>}: Searches for a target substring in passing messages and replaces it before transmission.
+    \item \texttt{/drop <text>}: Discards any message containing the specified string, stopping delivery to the receiver.
+    \item \texttt{/bitflip}: Sets a flag to flip the lowest bit of the first character of the next relayed line.
+    \item \texttt{/replay}: Retransmits the most recently captured line in either direction.
+    \item \texttt{/toalice <msg>} and \texttt{/tobob <msg>}: Injects new messages into either socket, impersonating the remote endpoint.
+\end{itemize}
+
+Inside each pump thread, a line is first checked for \texttt{EOF END}, then for a drop match, then rewritten if it contains the \texttt{/replace} target, and optionally bit-flipped. The final line is remembered for \texttt{/replay} and written to the other socket.
+
+\section{Observed Results}
+Running the three processes demonstrates the complete vulnerability of clear-text communications. When Alice types \texttt{"Transfer \$100 to Bob"} and Trudy activates \texttt{/replace 100=9000}, Trudy modifies the wire payload in flight. Listing~\ref{lst:act0_console} shows the resulting console transcripts across the three entities, captured from an actual local run of the unmodified code (loopback addresses; the live VM/ARP-spoof run described in \texttt{docs/DEMO\_MANUAL.md} reproduces the identical log output with that lab's real addresses).
+
+\begin{lstlisting}[caption={Console transcripts showing clear-text modification during Act 0 (real capture)}, label={lst:act0_console}]
+[Alice Console]
+[Alice] dialing Bob at 127.0.0.1:6000 ...
+[Alice] connected to Bob at 127.0.0.1:6000
+To Bob (127.0.0.1:6000) > Transfer $100 to Bob
+
+[Trudy Console]
+[Trudy] listening on 6000; will relay to real Bob at 127.0.0.1:9000
+[Trudy] Alice connected from /127.0.0.1:42058
+[Trudy] connected onward to Bob at /127.0.0.1:9000
+[Trudy] tamper ON: "100" -> "9000"
+[Trudy] Alice->Bob: TAMPERED "Transfer $100 to Bob" -> "Transfer $9000 to Bob"
+[Trudy] Alice->Bob: EOF END seen, closing
+
+[Bob Console]
+[Bob] connected to Alice at 127.0.0.1:43468
+[Bob] [Alice @ 127.0.0.1:43468] << Transfer $9000 to Bob
+[Bob] peer ended the session (EOF END)
+\end{lstlisting}
+
+Neither Alice nor Bob detects the modification. Alice believes she sent an authorization for 100 dollars, while Bob receives an authorization for 9000 dollars. Wireshark packet captures show that all TCP payloads travel in clear ASCII text. Figure~\ref{fig:act0_wireshark} shows the packet capture reconstruction confirming full payload exposure.
+
+\begin{figure}[H]
+    \centering
+    \fbox{
+        \parbox[c][4.5cm][c]{0.85\textwidth}{
+            \centering
+            \textbf{Figure Placeholder: Wireshark TCP Stream Capture (Act 0)}\\
+            \vspace{0.3cm}
+            \small Shows clear-text conversation between Alice and Bob routed through Trudy.\\
+            Every character of the chat payload is visible on the wire with zero encryption.
+        }
+    }
+    \caption{Wireshark TCP Stream Reconstruction Displaying Plaintext Interception}
+    \label{fig:act0_wireshark}
+\end{figure}
+
+\section{Security Analysis and Gaps}
+Act 0 reveals that standard TCP sockets fail to satisfy any of the three security properties defined in Section~2.1, matching the Act~0 Security Posture Matrix shown in Plane~1 of Figure~\ref{fig:pipeline_ch3_ch4}:
+\begin{itemize}
+    \item \textbf{Confidentiality (Section~2.1) is absent:} Trudy reads every message because the application sends raw UTF-8 strings without encryption.
+    \item \textbf{Integrity (Section~2.1) is absent:} Trudy alters message contents in flight, and Bob accepts the altered text without error because the protocol lacks cryptographic checksums.
+    \item \textbf{Authentication (Section~2.1) is absent:} Neither node verifies the identity of the remote peer. Trudy can inject forged messages using \texttt{/toalice} or \texttt{/tobob}, and the receiver accepts them as authentic.
+\end{itemize}
+
+The fundamental defect is that raw TCP provides reliable byte delivery, but zero security guarantees. An attacker positioned on the routing path can inspect and alter any byte stream. To defeat this attacker, the application must encrypt messages to hide their content and append cryptographic message authentication tags to detect modifications. This requirement leads to the design of Act~1.
+
+
+% =========================================================
+% CHAPTER 4: ACT 1 -- ENCRYPTION & INTEGRITY (AES + HMAC)
+% =========================================================
+\chapter{Act 1 --- Encryption and Integrity: AES-256-CBC and HMAC-SHA256}
+
+\section{Protocol and Implementation}
+Act~1 adds symmetric encryption and message integrity to protect communication against the relay attacker demonstrated in Act~0. Figure~\ref{fig:pipeline_ch3_ch4} illustrates the transition from the unprotected baseline of Act~0 (Plane~1) to the authenticated cryptographic pipeline of Act~1 (Planes~2 and~3).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{pipeline_ch3_ch4.pdf}
+    \caption{System Architecture and Attack-Defense Pipeline for Act 0 and Act 1}
+    \label{fig:pipeline_ch3_ch4}
+    \vspace{4pt}
+    {\footnotesize \textbf{Notation:} Large rounded rectangle $\rightarrow$ \textbf{Plane} (architectural layers 1--3); Numbered circle (\textcircled{1}--\textcircled{5}) $\rightarrow$ \textbf{Badge} (key attack and defense steps).}
+\end{figure}
+
+As shown in Plane~2 of Figure~\ref{fig:pipeline_ch3_ch4}, Act~1 deploys an Encrypt-then-MAC engine at both endpoints while keeping the network relay attacker in the middle. The implementation resides in \texttt{EncryptedPeer.java}, launched via \texttt{EncryptedAlice} and \texttt{EncryptedBob}. The network connection model remains full-duplex TCP, identical to \texttt{BarebonePeer}. However, the sender encrypts and signs every line before sending it over the socket.
+
+\subsection{Key Derivation and Domain Separation}
+Both endpoints share a pre-configured secret passphrase $s$ out of band (defaulting to \texttt{"correct horse battery staple"} for test execution). As established in Section~2.2, using the same cryptographic key for multiple algorithms violates key separation principles and can create cross-protocol vulnerabilities. To enforce separation, \texttt{EncryptedPeer} derives two independent 256-bit keys from $s$ using SHA-256 with distinct domain prefixes:
+\begin{align}
+    K_{\text{enc}} &= \text{SHA-256}(\text{"ENC:"} \parallel s) \\
+    K_{\text{mac}} &= \text{SHA-256}(\text{"MAC:"} \parallel s)
+\end{align}
+Under the pseudorandom function (PRF) and random oracle model, hashing distinct domain prefixes (\texttt{"ENC:"} and \texttt{"MAC:"}) prepended to the shared secret yields two computationally independent 256-bit bitstrings. An adversary cannot determine $K_{\text{enc}}$ from $K_{\text{mac}}$ or vice versa without finding a pre-image in SHA-256. This separation guarantees that operations performed under AES-256-CBC cannot leak information into or compromise the HMAC-SHA256 authentication state.
+
+\subsection{Wire Format and Encrypt-then-MAC Construction}
+\texttt{EncryptedPeer} implements the Encrypt-then-MAC design described in Section~2.2. When a user sends a message, the application executes the following sequence:
+\begin{enumerate}
+    \item The sender generates a fresh 16-byte random Initialization Vector (IV) using \texttt{SecureRandom}.
+    \item The sender encrypts the plaintext message under $K_{\text{enc}}$ using AES-256-CBC with PKCS\#5 padding.
+    \item The sender computes a 32-byte authentication tag over $\text{IV}_{16\text{B}} \parallel \text{ciphertext}$ using HMAC-SHA256 with key $K_{\text{mac}}$:
+    \begin{equation}
+        \text{Tag} = \text{HMAC-SHA256}(K_{\text{mac}}, \text{IV}_{16\text{B}} \parallel \text{ciphertext})
+    \end{equation}
+\end{enumerate}
+
+The sender concatenates the IV, ciphertext, and authentication tag to build the wire payload, matching the wireframe card (\texttt{IV [16B] | CT [AES] | HMAC [32B]}) in Plane~2 of Figure~\ref{fig:pipeline_ch3_ch4}:
+\begin{equation}
+    \text{Raw Payload} = \text{IV}_{16\text{B}} \parallel \text{ciphertext} \parallel \text{Tag}_{32\text{B}}
+\end{equation}
+For a short message fitting within a single 16-byte AES block (with PKCS\#5 padding), the raw payload occupies exactly $16 + 16 + 32 = 64$ bytes.
+
+Because standard TCP socket communication in MeTM is line-oriented and relies on \texttt{BufferedReader.readLine()}, transmitting raw binary data directly over the stream causes framing failure: arbitrary byte values such as newline (\texttt{0x0A}), carriage return (\texttt{0x0D}), or null bytes (\texttt{0x00}) would terminate lines prematurely or corrupt stream state. Therefore, \texttt{EncryptedPeer} encodes the concatenated binary payload as an ASCII Base64 string before writing to the socket:
+\begin{equation}
+    \text{Wire Payload} = \text{Base64}\left(\text{IV}_{16\text{B}} \parallel \text{ciphertext} \parallel \text{Tag}_{32\text{B}}\right)
+\end{equation}
+Encoding 64 raw binary bytes into Base64 yields an 88-character ASCII string ($\lceil 64 / 3 \rceil \times 4 = 88$), terminated by a standard newline. The IV is not secret and travels openly within the Base64 string. As explained in Section~2.2, the random IV guarantees that encrypting the same plaintext multiple times yields distinct ciphertexts.
+
+\subsection{Verify-Before-Decrypt Processing}
+When a Base64 line arrives, the receiving peer passes it to \texttt{tryDecrypt()}. To defend against padding oracle attacks and malformed input, the receiver validates the message in a strict sequence:
+\begin{enumerate}
+    \item \textbf{Length Validation:} The receiver decodes the Base64 string into bytes. If the array contains fewer than 48 bytes (16-byte IV + 32-byte MAC), the receiver drops the line immediately without further processing.
+    \item \textbf{Field Slicing:} The receiver splits the array into the 16-byte IV, the ciphertext ($\text{length} - 48$ bytes), and the 32-byte received MAC tag.
+    \item \textbf{MAC Verification:} Using constant-time \texttt{MessageDigest.isEqual()}, the receiver compares the recomputed HMAC over $\text{IV} \parallel \text{ciphertext}$ against the received tag.
+    \item \textbf{Constant-Time Evaluation:} Standard checks like \texttt{Arrays.equals()} exit early upon finding the first non-matching byte. This creates timing side channels that let an attacker guess the MAC byte-by-byte through latency measurements. In contrast, \texttt{MessageDigest.isEqual()} executes in constant time ($O(n)$) across all 32 bytes regardless of where differences occur, eliminating timing leaks.
+    \item \textbf{Decryption Gate:} As depicted by the HMAC Verify Gate in Plane~3 of Figure~\ref{fig:pipeline_ch3_ch4}, the verification routes into two distinct branches (Badge~4). If the MAC comparison fails, \texttt{tryDecrypt()} returns \texttt{null} immediately. The receiver logs \texttt{*** TAMPER DETECTED ***} and discards the line. The application never feeds unauthenticated bytes into the AES decryption cipher. This verify-before-decrypt design eliminates Vaudenay CBC padding oracle attacks: because modified ciphertexts or manipulated IVs fail MAC verification and are dropped before reaching \texttt{cipher.doFinal()}, an attacker cannot use padding error responses as a decryption oracle. Only when the MAC check succeeds does the receiver proceed to AES decryption (\textbf{Bob Accepts}).
+\end{enumerate}
+
+In \texttt{EncryptedPeer.java}, three small routines implement this: one derives a key by SHA-256 hashing a labelled passphrase, one performs the encryption and MAC steps above, and \texttt{tryDecrypt()} performs the verify-before-decrypt sequence, returning \texttt{null} on any failure.
+
+\section{Attack Scenario}
+In Act~1, Alice and Bob run \texttt{EncryptedAlice} and \texttt{EncryptedBob}. The attacker Trudy runs the exact same, unmodified \texttt{BareboneTrudy} relay program from Act~0, continuing to relay all socket traffic between the endpoints.
+
+We test four attacker operations against the encrypted channel:
+\begin{enumerate}
+    \item \textbf{Passive Eavesdropping:} Trudy intercepts the relayed TCP packets. Instead of readable UTF-8 text, she sees only Base64-encoded binary strings. Without the secret key $K_{\text{enc}}$, she cannot decrypt the data.
+    \item \textbf{Ciphertext Randomness Evaluation:} Alice sends the string \texttt{"Hello"} twice in succession. Trudy captures both messages to observe whether identical plaintexts leak structural patterns.
+    \item \textbf{Ciphertext Tampering (\texttt{/bitflip}):} As noted in Section~2.2, CBC mode exhibits predictable bit-flipping malleability. In AES-CBC decryption, the receiver decrypts ciphertext block $C_i$ with key $K_{\text{enc}}$ and XORs the result with the previous block to recover plaintext block $P_i$:
+    \begin{equation}
+        P_1 = D_{K_{\text{enc}}}(C_1) \oplus \text{IV}, \quad P_i = D_{K_{\text{enc}}}(C_i) \oplus C_{i-1} \quad (i > 1)
+    \end{equation}
+    If an attacker introduces a bit-flip mask $\Delta$ into the IV ($\text{IV}' = \text{IV} \oplus \Delta$), the decrypted first plaintext block becomes:
+    \begin{equation}
+        P_1' = D_{K_{\text{enc}}}(C_1) \oplus \text{IV}' = D_{K_{\text{enc}}}(C_1) \oplus \text{IV} \oplus \Delta = P_1 \oplus \Delta
+    \end{equation}
+    This allows an attacker to flip arbitrary bits in $P_1$ deterministically without knowing $K_{\text{enc}}$. In \texttt{BareboneTrudy}, the \texttt{/bitflip} command flips the lowest bit of the first character of the Base64 line before forwarding. Because Base64 encodes data sequentially from the start of the payload, corrupting the first character alters the leading bytes of the IV. If the protocol had authenticated only the ciphertext ($\text{HMAC}(K_{\text{mac}}, \text{ciphertext})$), Trudy's bit flip would have bypassed verification and silently corrupted $P_1$ at Bob. We evaluate whether the Encrypt-then-MAC construction successfully detects this modification.
+    \item \textbf{Message Replay (\texttt{/replay}):} Trudy captures a legitimate encrypted line previously sent by Alice and uses the \texttt{/replay} command to resend the exact byte sequence to Bob at a later time.
+\end{enumerate}
+
+\section{Observed Results}
+Running the Act~1 experiment produces the following observable outcomes:
+
+\textbf{1. Ciphertext Randomness:} When Alice sends the string \texttt{"Hello"} twice in succession, the resulting wire outputs differ completely (real capture, local run):
+\begin{lstlisting}
+Message 1: r+9tL/T98wI5e4fnpLU7pr469laM4C9hnoq+j3q1k8Ak8BHlJjiE5d6U4Upvz1VaxPBnnqqQKYgrJWxTppFlMQ==
+Message 2: 6SegcZjd9zadZNPp3DC/ThEYM35TajwSwuoSwwT9172euEoSupdZKSH9ZO5ZtGdADhn6s+eDNEmKLkBucehvfA==
+\end{lstlisting}
+The per-message 16-byte random IV ensures semantic security against passive eavesdropping. Trudy cannot identify repeated messages from wire traffic.
+
+\textbf{2. Tamper Rejection (Encrypt-then-MAC):} When Trudy runs \texttt{/bitflip}, the corrupted Base64 line arrives at Bob. In Act~0, Bob accepted tampered text silently. In Act~1, flipping the first Base64 character corrupts the recovered IV. Because the sender computed the HMAC over $\text{IV} \parallel \text{ciphertext}$, the received tag fails validation: $\text{Tag} \neq \text{HMAC}(K_{\text{mac}}, \text{IV}' \parallel \text{ciphertext})$. In \texttt{tryDecrypt()}, \texttt{MessageDigest.isEqual()} detects the mismatch and returns \texttt{null}. As shown in the lower verification branch of Plane~3 in Figure~\ref{fig:pipeline_ch3_ch4}, the verification gate routes this failure to the \textbf{Tamper Detected} outcome. Bob's reader thread logs the error shown in Listing~\ref{lst:act1_tamper_log}.
+
+\begin{lstlisting}[caption={Bob rejecting tampered ciphertext in Act 1 (real capture)}, label={lst:act1_tamper_log}]
+[Trudy Console]
+[Trudy] Alice->Bob: 6SegcZjd9zadZNPp3DC/ThEYM35TajwSwuoSwwT9172euEoSupdZKSH9ZO5ZtGdADhn6s+eDNEmKLkBucehvfA==
+[Trudy] bitflip ARMED: will corrupt the next line relayed in either direction
+[Trudy] Alice->Bob: k19mXBCQNPF1bRHfGVQJkcwQEzeyNfo+Q6aA9+2WNhZ4hjUDOqrEIM7KJ1NBGjOs9ubQD/wc+7HS/Rx7bZS9iA==
+[Trudy] Alice->Bob: BITFLIPPED first char before forwarding
+
+[Bob Console]
+[Bob] *** TAMPER DETECTED *** rejected a line from Alice that failed authentication
+\end{lstlisting}
+Bob keeps the connection open, but discards the tampered line. The receiver never decrypts modified data with AES, protecting the endpoint against padding oracle exploits.
+
+\textbf{3. Replay Attack Success:} When Trudy executes \texttt{/replay} after Alice's first \texttt{"Hello"} has already been relayed, the identical, previously valid Base64 frame is sent to Bob a second time. Because the replayed frame is an exact copy of a previously valid transmission, its HMAC tag matches the IV and ciphertext. Bob's verification check succeeds, and the duplicate message is decrypted and printed to Bob's screen with no tamper alert (real capture: Bob logs \texttt{[Alice @ ...] << Hello} twice in a row, once for the genuine send and once for the replay, with no \texttt{*** TAMPER DETECTED ***} between them). Figure~\ref{fig:act1_logs} shows the placeholder for the console execution logs of Act~1.
+
+\begin{figure}[H]
+    \centering
+    \fbox{
+        \parbox[c][4.5cm][c]{0.85\textwidth}{
+            \centering
+            \textbf{Figure Placeholder: Console Logs for Act 1 Demonstration}\\
+            \vspace{0.3cm}
+            \small Displays unreadable Base64 ciphertext in Trudy's terminal,\\
+            the \texttt{*** TAMPER DETECTED ***} alert on bit-flipping,\\
+            and duplicate message acceptance during \texttt{/replay}.
+        }
+    }
+    \caption{Console Execution Logs Demonstrating Tamper Rejection and Replay Success}
+    \label{fig:act1_logs}
+\end{figure}
+
+\section{Security Analysis and Gaps}
+Act~1 successfully establishes two of the three core security properties defined in Section~2.1, confirming the Act~1 Security Posture Matrix illustrated in Plane~3 of Figure~\ref{fig:pipeline_ch3_ch4}:
+\begin{itemize}
+    \item \textbf{Confidentiality (Section~2.1) achieved:} AES-256-CBC prevents an eavesdropper on the network from reading message content.
+    \item \textbf{Integrity (Section~2.1) achieved:} Encrypt-then-MAC with HMAC-SHA256 ensures that any unauthorized bit modification or payload corruption is detected and rejected before decryption.
+\end{itemize}
+
+Despite these improvements, two security gaps remain:
+
+\textbf{1. Replay and Reflection Attacks:} As illustrated by Badge~5 in Figure~\ref{fig:pipeline_ch3_ch4}, HMAC is a stateless, deterministic function: computing $\text{HMAC}(K, M)$ produces the identical 32-byte tag at any time $t$. HMAC guarantees data origin and integrity, but provides no guarantee of message freshness or stream sequencing. When Trudy executes \texttt{/replay}, she retransmits a recorded valid frame. Because the frame contains valid IV, ciphertext, and HMAC, Bob's verification check passes, and Bob decrypts the duplicate message.
+Because the key pair $(K_{\text{enc}}, K_{\text{mac}})$ is symmetric and shared bidirectionally without directional identifiers, the protocol is also vulnerable to reflection attacks: Trudy could intercept a message from Alice to Bob and reflect it back to Alice on her connection, where Alice would accept it as a valid incoming message from Bob.
+Defeating both replay and reflection attacks requires binding message freshness and direction into the authenticated payload:
+\begin{equation}
+    \text{Tag} = \text{HMAC}(K_{\text{mac}}, \text{seq} \parallel \text{dir} \parallel \text{IV} \parallel \text{ciphertext})
+\end{equation}
+where $\text{seq}$ is a monotonically increasing 64-bit sequence counter tracked independently by each endpoint, and $\text{dir}$ is a directional indicator (e.g., \texttt{"A2B"} or \texttt{"B2A"}). The receiver drops any frame whose sequence number does not strictly advance.
+
+\textbf{2. Unauthenticated Key Distribution:} Act~1 assumes that Alice and Bob already share a secret passphrase out of band. In real-world environments, manual passphrase distribution does not scale. If Alice and Bob attempt to exchange keys over the untrusted network using public-key cryptography (such as RSA), an active attacker on the link can intercept and substitute the public keys. As established in Section~2.3, bare public keys carry no intrinsic binding to an identity; hence encryption alone cannot verify the identity of the remote peer. This weakness leads directly to the public-key substitution attack demonstrated in Act~2.
+
+%==================================
+% CHAPTER 5: ACT 2 - HANDSHAKE MITM
+\chapter{Act 2: Handshake MITM (Public-Key Substitution)}
+\label{chap:act2}
+
+\section{Protocol and Implementation (\texttt{KexPeer}, \texttt{KexAlice}, \texttt{KexBob})}
+In Act 1 (\texttt{EncryptedPeer}), Alice and Bob achieved confidentiality and integrity against a passive relay (\texttt{BareboneTrudy}), but only by relying on a hardcoded pre-shared passphrase. Due to the fact that pre-shared secrets do not scale across untrusted networks, Act 2 (\texttt{KexPeer}) replaces the static passphrase with an over-the-wire RSA-2048 key exchange executed once at the start of each TCP connection.
+
+\subsection{Handshake Wire Protocol}
+The key agreement is implemented in \texttt{KexPeer.initiatorHandshake} (for \texttt{KexAlice}) and \texttt{KexPeer.responderHandshake} (for \texttt{KexBob}). Both peers generate fresh per-session RSA-2048 key pairs and exchange four steps:
+\begin{enumerate}
+    \item \textbf{Initiator $\rightarrow$ Responder:} \texttt{PUBKEY:<Base64(X.509 RSA-2048 public key $K_A^+$)>}
+    \item \textbf{Responder $\rightarrow$ Initiator:} \texttt{PUBKEY:<Base64(X.509 RSA-2048 public key $K_B^+$)>}
+    \item \textbf{Session Key Transport:} \texttt{KexAlice} generates a random 32-byte session key $K_S$ using \texttt{SecureRandom}, encrypts it with \texttt{RSA/ECB/OAEPWithSHA-256AndMGF1Padding} under $K_B^+$, and sends:
+    \[
+        \texttt{SESSKEY:<Base64(RSA-OAEP-SHA256(}K_B^+\texttt{, } K_S\texttt{))>}
+    \]
+    \item \textbf{Session Key Recovery:} \texttt{KexBob} decrypts the \texttt{SESSKEY:} payload with his private key $K_B^-$ to recover $K_S$.
+\end{enumerate}
+
+Once $K_S$ is established, both sides derive separate encryption and authentication keys using domain-separated SHA-256 hashes:
+\[
+    K_{\text{enc}} = \text{SHA-256}(\texttt{"ENC:"} \parallel K_S), \qquad
+    K_{\text{mac}} = \text{SHA-256}(\texttt{"MAC:"} \parallel K_S).
+\]
+From this point onward, the chat loop uses the exact same Encrypt-then-MAC wire format as Act 1:
+\[
+    \text{Base64}\big(\,\text{IV}_{16\text{B}} \;\parallel\; \text{AES-256-CBC}(K_{\text{enc}}, \text{plaintext}) \;\parallel\; \text{HMAC-SHA256}(K_{\text{mac}}, \text{IV} \parallel \text{ciphertext})\,\big).
+\]
+
+\subsection{The Deliberate Vulnerability}
+Neither \texttt{initiatorHandshake} nor \texttt{responderHandshake} performs any identity check on the received \texttt{PUBKEY:} line. Whichever X.509-encoded RSA public key arrives on the socket is parsed by \texttt{readPubkeyLine} and trusted on sight.
+
+\section{Attack Scenario (\texttt{KexTrudy} --- Public-Key Substitution)}
+Unlike \texttt{BareboneTrudy}, which acts as a dumb byte relay, \texttt{KexTrudy} is an active man-in-the-middle positioned in the forwarding path \emph{before} the handshake begins. Because \texttt{KexTrudy} cannot decrypt traffic protected by an honest end-to-end RSA handshake, she splits the connection into two independent legs and substitutes her own RSA public key $K_T^+$ on both sides:
+\begin{enumerate}
+    \item \textbf{Leg 1 (Alice $\leftrightarrow$ Trudy):} \texttt{KexAlice} dials Bob on port \texttt{9000}, but the intercepted connection ends at \texttt{KexTrudy} (listening on her internal port \texttt{6000}); Alice believes she is talking to Bob and sends \texttt{PUBKEY:<$K_A^+$>}. \texttt{KexTrudy} detects the \texttt{PUBKEY:} prefix, calls \texttt{KexPeer.responderHandshakeAfterPubkey}, and replies with her own public key \texttt{PUBKEY:<$K_T^+$>}. Alice encrypts $K_S$ under $K_T^+$, allowing Trudy to decrypt and recover $K_S$.
+    \item \textbf{Leg 2 (Trudy $\leftrightarrow$ Bob):} \texttt{KexTrudy} opens a separate TCP connection to \texttt{KexBob} (port \texttt{9000}) and invokes \texttt{KexPeer.initiatorHandshake}, impersonating Alice with her own RSA key pair. Bob replies with \texttt{PUBKEY:<$K_B^+$>}, and Trudy establishes a second, independent session key $K_S'$ with Bob.
+    \item \textbf{Live Interception and Tampering (\texttt{KexTrudy.pump}):} Trudy derives two sets of symmetric keys: $(K_{\text{enc}}, K_{\text{mac}})$ from $K_S$ for Alice, and $(K_{\text{enc}}', K_{\text{mac}}')$ from $K_S'$ for Bob. When Alice sends \texttt{"Transfer \$100 to Bob"}, Trudy decrypts it under Alice's leg, logs \texttt{EAVESDROPPED}, rewrites \texttt{"\$100"} to \texttt{"\$9000"} via \texttt{/replace \$100=\$9000}, and re-encrypts and re-MACs \texttt{"Transfer \$9000 to Bob"} under Bob's leg.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    >=Stealth,
+    actor/.style={draw, rounded corners=3pt, minimum width=2.6cm, minimum height=0.8cm, font=\bfseries\small, fill=white},
+    msg/.style={->, thick},
+    note/.style={font=\scriptsize\ttfamily, fill=white, inner sep=1.5pt},
+    box/.style={draw, rounded corners=2pt, font=\scriptsize, align=center, inner sep=3pt}
+]
+    \def\xA{0}
+    \def\xT{6.0}
+    \def\xB{12.0}
+
+    \node[actor, draw=blue!70!black, text=blue!70!black] (A) at (\xA, 0) {KexAlice};
+    \node[actor, draw=red!75!black, text=red!75!black]   (T) at (\xT, 0) {KexTrudy (MITM)};
+    \node[actor, draw=green!55!black, text=green!55!black] (B) at (\xB, 0) {KexBob};
+
+    \begin{pgfonlayer}{background}
+        \draw[dashed, gray!70] (\xA, -0.4) -- (\xA, -9.5);
+        \draw[dashed, gray!70] (\xT, -0.4) -- (\xT, -9.5);
+        \draw[dashed, gray!70] (\xB, -0.4) -- (\xB, -9.5);
+    \end{pgfonlayer}
+
+    % Leg 1
+    \draw[msg, blue!70!black] (\xA, -1.2) -- node[note, above] {PUBKEY:<$K_A^+$>} (\xT, -1.2);
+    \draw[msg, red!75!black]  (\xT, -2.0) -- node[note, above] {PUBKEY:<$K_T^+$> (swapped!)} (\xA, -2.0);
+    \draw[msg, blue!70!black] (\xA, -2.9) -- node[note, above] {SESSKEY:<RSA($K_T^+$, $K_S$)>} (\xT, -2.9);
+    \node[box, draw=red!75!black, fill=red!5] at (\xT, -3.6) {Decrypts $K_S$ with $K_T^-$};
+
+    % Leg 2
+    \draw[msg, red!75!black]   (\xT, -4.4) -- node[note, above] {PUBKEY:<$K_T^+$> (as Alice)} (\xB, -4.4);
+    \draw[msg, green!55!black] (\xB, -5.2) -- node[note, above] {PUBKEY:<$K_B^+$>} (\xT, -5.2);
+    \draw[msg, red!75!black]   (\xT, -6.0) -- node[note, above] {SESSKEY:<RSA($K_B^+$, $K_S'$)>} (\xB, -6.0);
+
+    % Key summary
+    \node[box, draw=blue!70!black, fill=blue!5]   at (\xA, -6.8) {Shared key: $K_S$};
+    \node[box, draw=red!75!black, fill=red!5]     at (\xT, -6.8) {Holds BOTH $K_S$ and $K_S'$};
+    \node[box, draw=green!55!black, fill=green!5] at (\xB, -6.8) {Shared key: $K_S'$};
+
+    % Chat tampering
+    \draw[msg, blue!70!black] (\xA, -7.7) -- node[note, above] {AES+HMAC($K_S$, "Transfer \$100 to Bob")} (\xT, -7.7);
+    \node[box, draw=red!75!black, fill=red!5] at (\xT, -8.4) {\texttt{EAVESDROPPED} $\rightarrow$ \texttt{/replace \$100=\$9000}};
+    \draw[msg, red!75!black] (\xT, -9.1) -- node[note, above] {AES+HMAC($K_S'$, "Transfer \$9000 to Bob")} (\xB, -9.1);
+\end{tikzpicture}%
+}
+\caption{Act 2 Public-Key Substitution Attack by \texttt{KexTrudy}}
+\label{fig:act2-mitm}
+\end{figure}
+
+\section{Observed Results}
+\texttt{KexBob} must be listening before \texttt{KexAlice} connects. After both handshakes complete, Trudy enables \texttt{/replace 100=9000} and Alice sends \texttt{Transfer \$100 to Bob}. Listing~\ref{lst:act2_console} is a real capture of this exact scenario, from an actual local run of the unmodified code (loopback addresses; the live VM/ARP-spoof run shows identical log output with that lab's real addresses). Note that \texttt{KexBob}'s log never shows Alice's address at all: because \texttt{KexTrudy} terminates Alice's TCP connection and opens an entirely new one of her own to Bob, Bob's console reports only Trudy's local address as "Alice's" — a concrete illustration of how fully she sits between them.
+
+\begin{lstlisting}[caption={Observed console output in Act 2 across Alice, Trudy, and Bob (real capture)}, label={lst:act2_console}]
+# --- KexAlice ---
+[Alice] dialing Bob at 127.0.0.1:6000 ...
+[Alice] starting RSA key exchange with Bob (no certificate check yet - see KexTrudy / TotalFix)
+[Alice] sent our RSA public key
+[Alice] received peer's RSA public key
+[Alice] generated a session key and sent it RSA-encrypted under the peer's public key
+[Alice] key exchange complete; chat is now AES+HMAC protected under the exchanged session key
+[Alice] connected to Bob at 127.0.0.1:6000
+To Bob (127.0.0.1:6000) > Transfer $100 to Bob
+
+# --- KexTrudy ---
+[Trudy] listening on 6000; will relay to real Bob at 127.0.0.1:9000
+[Trudy] Alice connected from /127.0.0.1:40396
+[Trudy] connected onward to Bob at /127.0.0.1:9000
+[Trudy] intercepting Alice's key exchange, impersonating Bob...
+[Trudy] received Alice's RSA public key
+[Trudy] sent our RSA public key
+[Trudy] decrypted the session key using our private key
+[Trudy] got a session key with Alice - she believes she is now talking to Bob
+[Trudy] starting our own key exchange with the real Bob, impersonating Alice...
+[Trudy] sent our RSA public key
+[Trudy] received peer's RSA public key
+[Trudy] generated a session key and sent it RSA-encrypted under the peer's public key
+[Trudy] got a session key with Bob - he believes he is now talking to Alice
+[Trudy] both legs keyed; chat is now fully visible to us in plaintext
+[Trudy] tamper ON: "100" -> "9000"
+[Trudy] Alice->Bob: EAVESDROPPED "Transfer $100 to Bob", TAMPERED -> "Transfer $9000 to Bob"
+
+# --- KexBob ---
+[Bob] starting RSA key exchange with Alice (no certificate check yet - see KexTrudy / TotalFix)
+[Bob] received peer's RSA public key
+[Bob] sent our RSA public key
+[Bob] decrypted the session key using our private key
+[Bob] key exchange complete; chat is now AES+HMAC protected under the exchanged session key
+[Bob] connected to Alice at 127.0.0.1:32856
+[Bob] [Alice @ 127.0.0.1:32856] << Transfer $9000 to Bob
+\end{lstlisting}
+
+\section{Security Analysis and Gap}
+\begin{itemize}
+    \item \textbf{Key Insight:} \emph{Not a single cryptographic primitive failed.} RSA-2048 OAEP, AES-256-CBC, and HMAC-SHA256 all functioned mathematically as designed. Both Alice and Bob logged \texttt{"key exchange complete"}, and Bob's HMAC verification succeeded without triggering \texttt{*** TAMPER DETECTED ***}.
+    \item \textbf{Root Cause:} An unauthenticated key exchange proves only that a peer holds the private key matching whichever public key arrived on the wire---not that the key belongs to Alice or Bob.
+    \item \textbf{Takeaway:} \textbf{Confidentiality $+$ Integrity $\neq$ Authentication.}
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Security Properties Achieved in Act 2 (\texttt{KexPeer} under \texttt{KexTrudy})}
+\label{tab:act2-eval}
+\begin{tabular}{@{}lcp{9.5cm}@{}}
+\toprule
+\textbf{Property} & \textbf{Achieved?} & \textbf{Reason} \\
+\midrule
+Confidentiality & \textbf{Broken} & \texttt{KexTrudy} holds both $K_S$ and $K_S'$ and reads every message in plaintext. \\
+Integrity & \textbf{Broken} & \texttt{KexTrudy} re-encrypts and re-MACs modified messages under Bob's key $K_S'$. \\
+Authentication & \textbf{No} & No mechanism binds a \texttt{PUBKEY:} to a peer's real identity. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+% CHAPTER 6: ACT 3 - COMPLETE FIX WITH CA CERTIFICATES
+\chapter{Act 3: Complete Fix with CA Certificates (\texttt{TotalFix})}
+\label{chap:act3}
+
+\section{Protocol and Implementation (\texttt{CertAuthority}, \texttt{Cert}, \texttt{TotalFixPeer})}
+To defeat public-key substitution, peers must verify \emph{who} owns a public key before encrypting a session key under it. Act 3 (\texttt{TotalFix}) introduces a Certificate Authority (\texttt{CertAuthority}) that binds each peer's identity to its RSA-2048 public key via digital signatures, and a mutually authenticated handshake that uses those certificates.
+
+\subsection{CA Enrollment and Certificate Format}
+Before running \texttt{TotalFixAlice} or \texttt{TotalFixBob}, each party \emph{enrolls} with the CA:
+\begin{itemize}
+    \item \texttt{CertAuthority} is a persistent server listening on port 7001. Its RSA-2048 key pair is generated on first start, saved as \texttt{certs/ca\_private.key} and \texttt{certs/ca\_public.key}, and reused on later runs. The CA never sees any party's private key.
+    \item Each party runs \texttt{Enroll <Name>} on its own machine. \texttt{Enroll} generates the party's own RSA-2048 key pair locally and sends one CSR line, \texttt{CSR:<name>:<Base64 public key>}. The CA signs the binding with \texttt{SHA256withRSA} via \texttt{Cert.sign} and replies \texttt{CERT:<serialized Cert>} followed by \texttt{CAPUB:<Base64 CA public key>}, or \texttt{ERROR:<reason>}.
+    \item Only after a valid reply does \texttt{Enroll} write \texttt{<name>.cert}, \texttt{<name>\_private.key}, and \texttt{ca\_public.key} (the file stem is the lower-cased name, e.g.\ \texttt{alice.cert}).
+\end{itemize}
+
+Each \texttt{Cert} object serializes to a single line:
+\[
+    \texttt{name:Base64(X.509 pubkey):Base64(signature)}
+\]
+where the \texttt{SHA256withRSA} signature covers the UTF-8 bytes of \texttt{name + ":" + Base64(pubkey)} (see \texttt{Cert.signedData}). The only trust anchor each peer needs is the CA's public key, \texttt{ca\_public.key}, received at enrollment.
+
+\textbf{Honesty caveat:} the CA checks nobody's identity at enrollment; it signs whatever name a request asks for. Enrollment is therefore a trusted setup step performed before the attack. The certificates, the name check, and the proof described below stop on-the-wire key substitution and impersonation, but they do not by themselves prove that the party who enrolled as ``Bob'' really is Bob.
+
+\subsection{Authenticated Handshake (\texttt{TotalFixPeer})}
+\texttt{TotalFixPeer} keeps the same AES+HMAC chat loop as \texttt{KexPeer}, but replaces bare \texttt{PUBKEY:} lines with certificates and adds a nonce-and-proof step, giving a five-message handshake:
+\begin{enumerate}
+    \item \textbf{Alice $\rightarrow$ Bob:} \texttt{CERT:<Alice's serialized Cert>}
+    \item \textbf{Bob $\rightarrow$ Alice:} \texttt{CERT:<Bob's serialized Cert>}. As soon as a peer's certificate arrives, each side verifies it immediately: the CA signature must verify against \texttt{ca\_public.key} \emph{and} the certificate must name the expected peer (Alice accepts only \texttt{"Bob"}, Bob accepts only \texttt{"Alice"}; names are case-sensitive). On failure the peer logs \texttt{*** CERT CHECK FAILED ***} and aborts via \texttt{System.exit(2)}. A CA-signed certificate for the wrong name is rejected with \texttt{certificate is for "X", expected "Bob"}.
+    \item \textbf{Bob $\rightarrow$ Alice:} \texttt{NONCE:<Base64 of 32 fresh random bytes $N$>}
+    \item \textbf{Alice $\rightarrow$ Bob:} \texttt{SESSKEY:<Base64 $E$>}, where $E$ is $K_S$ encrypted with RSA-OAEP-SHA256 under Bob's verified public key.
+    \item \textbf{Alice $\rightarrow$ Bob:} \texttt{PROOF:<Base64 signature>}, a \texttt{SHA256withRSA} signature over $N \parallel E$ made with Alice's private key.
+\end{enumerate}
+Bob verifies \texttt{PROOF:} against the public key in Alice's already verified certificate \emph{before} decrypting $K_S$; a missing or invalid proof also prints \texttt{*** CERT CHECK FAILED ***} and aborts. On success Alice logs that she signed the peer's nonce with her private key to prove she is \texttt{"Alice"}, and Bob logs that the peer proved it holds the private key for \texttt{"Alice"}.
+
+The proof is needed because a certificate is public. Without it, anyone could present Alice's real certificate together with their own session key and be accepted by Bob as Alice, or replay a recorded handshake. Because Bob's fresh nonce is signed, a recorded handshake cannot be replayed. Alice needs no matching proof from Bob: $K_S$ is encrypted to Bob's verified key, so only the real Bob can use it.
+
+\section{Defense Against \texttt{KexTrudy}}
+When the exact same \texttt{KexTrudy} binary intercepts a \texttt{TotalFix} session, she reads \texttt{CERT:} instead of \texttt{PUBKEY:} and enters \texttt{KexTrudy.attemptForgedCertAttack}. Trudy has four main options to try to compromise the session, all of which fail (she could also simply drop or delay traffic for a denial-of-service, discussed in Chapter~7, but that does not compromise confidentiality, integrity, or authentication):
+\begin{enumerate}
+    \item \textbf{Forward Bob's real certificate unmodified:} Alice's \texttt{peerCert.verify(caPublicKey)} succeeds, so Alice encrypts $K_S$ under Bob's real public key. Because Trudy does not possess \texttt{bob\_private.key}, she cannot decrypt \texttt{SESSKEY:} and cannot learn $K_S$.
+    \item \textbf{Send a self-signed forged certificate (\texttt{Cert.forge}):} \texttt{KexTrudy} generates her own RSA-2048 key pair and calls \texttt{Cert.forge("Bob", trudyKeys.getPublic(), trudyKeys.getPrivate())}. Although syntactically valid and claiming the name \texttt{"Bob"}, its signature was produced by Trudy's key rather than the CA's. \texttt{TotalFixAlice} rejects it immediately with \texttt{*** CERT CHECK FAILED ***}.
+    \item \textbf{Forge the CA's signature directly:} Computationally infeasible without the CA's RSA-2048 private key.
+    \item \textbf{Present Alice's real certificate to Bob and pose as Alice:} Bob accepts the certificate, but Trudy cannot sign Bob's fresh nonce $N$ (together with her session-key blob $E$) with Alice's private key, so the \texttt{PROOF:} check fails and Bob aborts. Replaying an old recorded handshake fails the same way, because the nonce is new for every connection.
+\end{enumerate}
+The live demonstration exercises option~2.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    >=Stealth,
+    actor/.style={draw, rounded corners=3pt, minimum width=2.6cm, minimum height=0.75cm, font=\bfseries\small, fill=white},
+    msg/.style={->, thick},
+    note/.style={font=\scriptsize\ttfamily, fill=white, inner sep=1.5pt},
+    box/.style={draw, rounded corners=2pt, font=\scriptsize, align=center, inner sep=4pt}
+]
+    \def\xA{0}
+    \def\xT{6.0}
+    \def\xB{12.0}
+
+    % CA enrollment
+    \node[box, draw=purple!70!black, fill=purple!5, minimum width=13.5cm] (CA) at (6.0, 1.8) {
+        \textbf{CA Enrollment (\texttt{CertAuthority}, port 7001)} --- Signs CSRs with \texttt{SHA256withRSA}; private keys stay with each party\\
+        Each party generates its own key pair, receives its cert and \texttt{ca\_public.key}
+    };
+
+    % Actors
+    \node[actor, draw=blue!70!black, text=blue!70!black]   (A) at (\xA, 0) {TotalFixAlice};
+    \node[actor, draw=red!75!black, text=red!75!black]     (T) at (\xT, 0) {KexTrudy (MITM)};
+    \node[actor, draw=green!55!black, text=green!55!black] (B) at (\xB, 0) {TotalFixBob};
+
+    \begin{pgfonlayer}{background}
+        \draw[dashed, gray!70] (\xA, -0.4) -- (\xA, -5.2);
+        \draw[dashed, gray!70] (\xT, -0.4) -- (\xT, -5.2);
+        \draw[dashed, gray!70] (\xB, -0.4) -- (\xB, -5.2);
+    \end{pgfonlayer}
+
+    \draw[msg, blue!70!black] (\xA, -1.2) -- node[note, above] {CERT:<Alice's CA-signed Cert>} (\xT, -1.2);
+    \node[box, draw=red!75!black, fill=red!5] at (\xT, -2.0) {\texttt{Cert.forge("Bob", $K_T^+$, $K_T^-$)}\\(no CA private key)};
+    \draw[msg, red!75!black] (\xT, -3.0) -- node[note, above] {CERT:<Forged "Bob" Cert>} (\xA, -3.0);
+
+    \node[box, draw=red!75!black, fill=red!10] at (\xA, -4.1) {
+        \texttt{peerCert.verify(caPublicKey) == false}\\
+        \texttt{*** CERT CHECK FAILED ***}\\
+        \texttt{System.exit(2)} (connection aborted)
+    };
+
+    \node[box, draw=green!55!black, fill=green!5] at (\xB, -4.1) {
+        Never receives \texttt{SESSKEY:}\\
+        No session key leaked
+    };
+\end{tikzpicture}%
+}
+\caption{Act 3 CA Enrollment (\texttt{CertAuthority}) and Certificate Verification (\texttt{TotalFixPeer}) Blocking \texttt{KexTrudy}}
+\label{fig:act3-ca}
+\end{figure}
+
+\section{Observed Results}
+First, \texttt{CertAuthority} is started and each party runs \texttt{Enroll} to obtain its certificate. Listing~\ref{lst:act3_enroll} is a real capture of this enrollment step (loopback addresses; CA public-key/certificate Base64 shortened for readability). Then an honest run (\texttt{TotalFixBob} + \texttt{TotalFixAlice}, no attacker) confirms the five-message handshake of Section~6.1.2 succeeds end to end, including Alice's proof-of-possession signature; Listing~\ref{lst:act3_honest} is a real capture of that run. Finally, \texttt{TotalFixBob} must be listening before \texttt{TotalFixAlice} connects, with \texttt{KexTrudy} intercepting; Listing~\ref{lst:act3_attack} is a real capture of \texttt{KexTrudy}'s forged-certificate attack (option~2 of Section~6.2) being rejected.
+
+\begin{lstlisting}[caption={Real capture: \texttt{CertAuthority} enrollment server and \texttt{Enroll} for Alice and Bob}, label={lst:act3_enroll}]
+# --- CertAuthority (enrollment server, port 7101) ---
+[CA] CA key ready; ca_public.key is in /tmp/act3certs
+[CA] listening for enrollment (CSR) requests on port 7101 ...
+[CA] request from /127.0.0.1:52566 -> CERT:Alice:MIIBIjANBg...(RSA-2048 pubkey, truncated):b7I/l3ch...(signature, truncated)
+[CA] request from /127.0.0.1:52576 -> CERT:Bob:MIIBIjANBg...(RSA-2048 pubkey, truncated):WC8Jnavg...(signature, truncated)
+
+# --- Enroll Alice (on Alice's machine) ---
+[Enroll] generated our key pair locally (private key has not left this machine)
+[Enroll] enrolled "Alice"; wrote alice_private.key, alice.cert and ca_public.key to /tmp/act3certs
+
+# --- Enroll Bob (on Bob's machine) ---
+[Enroll] generated our key pair locally (private key has not left this machine)
+[Enroll] enrolled "Bob"; wrote bob_private.key, bob.cert and ca_public.key to /tmp/act3certs
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Real capture: honest \texttt{TotalFixAlice} $\leftrightarrow$ \texttt{TotalFixBob} handshake, no attacker present}, label={lst:act3_honest}]
+# --- TotalFixBob ---
+[Bob] loaded our certificate and the CA's public key from /tmp/act3certs
+[Bob] exchanging CA-signed certificates with Alice...
+[Bob] verified peer's CA-signed certificate for "Alice"
+[Bob] sent our CA-signed certificate for "Bob"
+[Bob] peer proved it holds the private key for "Alice"
+[Bob] decrypted the session key using our private key
+[Bob] certificate verified and key exchange complete; chat is now AES+HMAC protected
+[Bob] [Alice @ 127.0.0.1:53202] << Transfer $100 to Bob
+
+# --- TotalFixAlice ---
+[Alice] loaded our certificate and the CA's public key from /tmp/act3certs
+[Alice] exchanging CA-signed certificates with Bob...
+[Alice] sent our CA-signed certificate for "Alice"
+[Alice] verified peer's CA-signed certificate for "Bob"
+[Alice] generated a session key and sent it RSA-encrypted under the peer's verified public key
+[Alice] signed the peer's nonce with our private key to prove we are "Alice"
+[Alice] certificate verified and key exchange complete; chat is now AES+HMAC protected
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Real capture: \texttt{KexTrudy}'s forged-certificate attack rejected by \texttt{TotalFixAlice}}, label={lst:act3_attack}]
+# --- KexTrudy ---
+[Trudy] listening on 6301; will relay to real Bob at 127.0.0.1:9301
+[Trudy] intercepted Alice's real CA-signed certificate for "Alice"
+[Trudy] forging a certificate claiming to be "Bob" - no CA private key available, so it's self-signed and will not verify
+[Trudy] sent the forged certificate to Alice; waiting to see if TotalFix catches it...
+[Trudy] Alice closed the connection without completing the handshake - certificate check failed on her end, as expected. Act 3 (TotalFix) blocks this attack.
+
+# --- TotalFixAlice ---
+[Alice] exchanging CA-signed certificates with Bob...
+[Alice] sent our CA-signed certificate for "Alice"
+[Alice] *** CERT CHECK FAILED *** peer's certificate for "Bob" does not verify against the CA
+[Alice] aborting - refusing to continue without a certificate we can verify
+
+# --- TotalFixBob ---
+[Bob] exchanging CA-signed certificates with Alice...
+[Bob] key exchange did not complete: expected CERT line during key exchange, got: null
+\end{lstlisting}
+
+\section{Security Analysis and Takeaway}
+\begin{itemize}
+    \item \textbf{End-to-End Authentication Achieved:} Because every public key is verified against \texttt{ca\_public.key} before \texttt{SESSKEY:} is generated, \texttt{KexTrudy} can no longer impersonate Bob or Alice. When \texttt{KexTrudy} is removed from the path, both certificates verify and \texttt{"Transfer \$100 to Bob"} is delivered confidentially and intact.
+    \item \textbf{Silent Compromise $\rightarrow$ Loud Denial of Service:} If Trudy remains on the network path, she can still cause repeated \texttt{*** CERT CHECK FAILED ***} aborts (a visible Denial of Service), but she can no longer silently eavesdrop on or tamper with chat messages.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Security Properties Achieved in Act 3 (\texttt{TotalFixPeer} + \texttt{CertAuthority})}
+\label{tab:act3-eval}
+\begin{tabular}{@{}lcp{9.5cm}@{}}
+\toprule
+\textbf{Property} & \textbf{Achieved?} & \textbf{Reason} \\
+\midrule
+Confidentiality & \textbf{Yes} & $K_S$ is encrypted only under a CA-verified public key; Trudy never learns $K_S$. \\
+Integrity & \textbf{Yes} & Every message is protected by \texttt{Encrypt-then-MAC} (HMAC-SHA256). \\
+Authentication & \textbf{Yes} (given trusted enrollment) & Mutual: each side verifies the peer certificate's CA signature and expected name before key transport, and Alice proves possession of her private key by signing Bob's fresh nonce. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\chapter{Evaluation, Residual Limitations and Conclusion}
+
+\section{Comparative Evaluation}
+Table~\ref{tab:act-comparison} summarizes the four stages implemented in MeTM, contrasting the cryptographic mechanisms introduced at each act, the adversary model, the security guarantees achieved (\textbf{C}onfidentiality, \textbf{I}ntegrity, \textbf{A}uthentication), and the observed experimental outcome.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparative evaluation of the four security stages in MeTM (\textbf{C}: Confidentiality, \textbf{I}: Integrity, \textbf{Auth}: Authentication).}
+\label{tab:act-comparison}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.3}
+\makebox[\textwidth][c]{%
+\begin{tabularx}{1.2\textwidth}{@{}c >{\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash\hsize=0.9\hsize}X >{\raggedright\arraybackslash}p{2.4cm} c c c >{\raggedright\arraybackslash\hsize=1.1\hsize}X@{}}
+\toprule
+\textbf{Act} & \textbf{Classes} & \textbf{Crypto Protection} & \textbf{Attacker} & \textbf{C} & \textbf{I} & \textbf{Auth} & \textbf{Outcome} \\
+\midrule
+\textbf{0} & \texttt{Barebone*} & None (plaintext TCP) & \texttt{BareboneTrudy}\newline(relay) & N & N & N & Full eavesdrop, tamper, drop, and forgery \\
+\textbf{1} & \texttt{Encrypted*} & AES-256-CBC + HMAC-SHA256 (pre-shared key) & \texttt{BareboneTrudy}\newline(passive relay) & Y & Y & N & Ciphertext unreadable; tamper rejected; \texttt{/replay} succeeds \\
+\textbf{2} & \texttt{Kex*} & RSA-2048 OAEP handshake + AES-CBC + HMAC & \texttt{KexTrudy}\newline(key-swap MITM) & N$^{*}$ & N$^{*}$ & N & Two separate keys ($K_S, K_S'$); silent read \& tamper despite valid HMACs \\
+\textbf{3} & \texttt{TotalFix*}\newline+ \texttt{CertAuthority} & Act 2 crypto + CA-signed RSA certs (\texttt{SHA256withRSA}) with name check and nonce/proof mutual authentication & \texttt{KexTrudy}\newline(forged cert) & Y & Y & Y & Forged cert rejected (\texttt{CERT CHECK FAILED}); session aborted \\
+\bottomrule
+\multicolumn{8}{@{}l@{}}{\scriptsize $^{*}$The primitives themselves (RSA-OAEP, AES-CBC, HMAC) remain intact, but Trudy holds both session keys, so confidentiality and integrity are broken in practice.}
+\end{tabularx}%
+}
+\end{table}
+
+\section{Residual Limitations}
+Although Act~3 (\texttt{TotalFix}) successfully closes the public-key substitution vulnerability, five real-world limitations remain by design:
+
+\begin{itemize}
+    \item \textbf{Replay Attacks (within a session):} Replay of a recorded \emph{handshake} is now blocked by Bob's fresh nonce and Alice's signed proof. However, no monotonic sequence number or timestamp is authenticated inside the chat HMAC input, in any act. Inside an established session, an attacker who relays a valid encrypted line can resend it verbatim (\texttt{/replay}), and the receiver will verify the HMAC and display the duplicate message. Mitigating this requires binding a per-message counter into the authenticated payload.
+
+    \item \textbf{Enrollment Trusts Everyone:} The CA checks nobody's identity at enrollment and signs whatever name a request asks for (names are case-sensitive). Enrollment is therefore a trusted setup step done before the attack; the certificates, name check, and proof stop on-the-wire substitution and impersonation, but do not prove that the party who enrolled as \texttt{"Bob"} really is Bob.
+
+    \item \textbf{No Forward Secrecy:} MeTM uses \emph{RSA key transport}, where Alice encrypts the session key under Bob's long-term RSA public key. If an attacker records encrypted sessions today and compromises Bob's private key later, all past conversations can be decrypted retroactively. Modern protocols (such as TLS~1.3) avoid this via \emph{Ephemeral Diffie--Hellman} (ECDHE).
+
+    \item \textbf{CA as a Single Point of Trust:} Act~3 solves authentication by concentrating trust in the CA's private key rather than eliminating trust altogether. MeTM also omits certificate expiration and revocation mechanisms (e.g., CRL or OCSP), meaning a compromised CA key or stolen peer key would undermine all issued certificates.
+
+    \item \textbf{Denial of Service at Layer~2:} Against \texttt{TotalFix}, persistent ARP spoofing can no longer achieve silent compromise, but it still causes loud \emph{Denial-of-Service} because every intercepted handshake fails certificate verification. Evicting the attacker from the local network path requires switch-level defenses—such as Dynamic ARP Inspection (DAI), Port Security, and IEEE~802.1X—which lie outside the application layer.
+\end{itemize}
+
+\section{Conclusion}
+Through four incremental, runnable stages (\texttt{Barebone} $\rightarrow$ \texttt{Encrypted} $\rightarrow$ \texttt{Kex} $\rightarrow$ \texttt{TotalFix}), MeTM demonstrates why secure communication cannot be achieved by adding encryption alone. Plaintext TCP collapses immediately under ARP-based MITM interception (Act~0); symmetric encryption and Encrypt-then-MAC defeat a passive relay but leave key distribution unsolved (Act~1); and an unauthenticated RSA key exchange suffers total compromise even though every cryptographic primitive functions correctly (Act~2). Only when a Certificate Authority binds identities to public keys (Act~3) are confidentiality, integrity, and authentication achieved together---demonstrating that \emph{strong cryptographic primitives alone do not secure a protocol unless endpoints can authenticate the public keys they trust}.
+
+\end{document}
