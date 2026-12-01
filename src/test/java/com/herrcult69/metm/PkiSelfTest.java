@@ -204,6 +204,7 @@ public final class PkiSelfTest {
         }, "ca-server-enroll");
         server.setDaemon(true);
         server.start();
+        connectWithRetry("127.0.0.1", port, 3000).close(); // wait until the CA is accepting
 
         // enroll_end_to_end: files written, cert verifies against the CA, and the cert's public
         // key matches the locally-kept private key (a self-consistent enrolled identity).
