@@ -16,14 +16,15 @@ don't guess class names or wire formats from memory, read the source.
 pom.xml
 src/main/java/com/herrcult69/metm/   - all Java sources, package com.herrcult69.metm
 src/test/java/...                    - tests, if/when added
-demo-act0.ps1 .. demo-act3.ps1        - one-click Windows demo launchers (project root)
+alice.ps1, bob, trudy, ca, enroll  - per-machine act wrappers (project root); config in demo.conf
 docs/
   ARCHITECTURE.md                    - codebase reference: start here
   REQUIREMENTS_MAP.md                - assignment requirement -> code/demo/slide mapping
   story/love-story.md                - non-technical narrative walkthrough
   acts/00-baseline.html .. 03-act3-ca.html  - one page per stage: attack, fix, lesson
   presentation-guide.html            - team roles, running order, Q&A bank
-  superpowers/specs/, plans/         - current design specs and implementation plans
+  DEMO_MANUAL.md                     - VM/LAN setup + copy-paste run sheet for the live demo
+  START_HERE.md                      - onboarding for teammates: repo map, status, how to contribute
 ```
 
 Classes are named `<Stage><Role>` (`EncryptedAlice`, not `Alice_fix`) so that, sorted

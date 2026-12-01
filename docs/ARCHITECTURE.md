@@ -143,17 +143,21 @@ trusted setup step done before the attack, not something the protocol authentica
 
 `certs/` is `.gitignore`d — never commit it, it holds private keys.
 
-## 6. Demo scripts reference
+## 6. Demo commands reference
 
-All four scripts live at the project root and open one PowerShell window per role, always in
-launch order **Bob, then Trudy, then Alice** (wrong order hangs the connection).
+Each machine runs ONE role through a small wrapper that reads its own `demo.conf` (copy
+`demo.conf.example`). Start order is always **Bob, then Trudy, then Alice** (wrong order hangs the
+connection). Alice always dials Bob's real address; Trudy is inserted by ARP spoofing plus an
+`iptables` REDIRECT (see `DEMO_MANUAL.md`), so her 6000 never appears in Alice's command.
 
-| Script | Launches | Attacker | Expected outcome |
-| --- | --- | --- | --- |
-| `demo-act0.ps1` | `BareboneBob` + `BareboneTrudy` + `BareboneAlice` | `BareboneTrudy` (dumb relay) | Plaintext chat through a local relay — loopback rehearsal only, proves nothing about ARP spoofing. The real Act 0 is the multi-machine ARP-spoof + `iptables` walkthrough, now in `docs/acts/00-baseline.html` |
-| `demo-act1.ps1` | `EncryptedBob` + `BareboneTrudy` + `EncryptedAlice` | `BareboneTrudy` (passive relay) | Trudy relays Encrypted-protected chat but sees only ciphertext |
-| `demo-act2.ps1` | `KexBob` + `KexTrudy` + `KexAlice` | `KexTrudy` (key-swapping MitM) | Full compromise — both sides believe the channel is secure |
-| `demo-act3.ps1` | `TotalFixBob` + `KexTrudy` + `TotalFixAlice` | `KexTrudy` (same attacker, now blocked) | `*** CERT CHECK FAILED ***` — Trudy's forged cert is rejected before a key is ever agreed |
+| Act | Bob (Linux VM) | Trudy (Linux VM) | Alice (Windows host) | Trudy class | Expected outcome |
+| --- | --- | --- | --- | --- | --- |
+| 0 | `./bob act0` | `./trudy act0` | `.\alice.ps1 act0` | `BareboneTrudy` | Plaintext chat; Trudy reads, edits, drops, replays |
+| 1 | `./bob act1` | `./trudy act1` | `.\alice.ps1 act1` | `BareboneTrudy` | Only ciphertext visible; `/bitflip` -> `*** TAMPER DETECTED ***`; `/replay` still accepted |
+| 2 | `./bob act2` | `./trudy act2` | `.\alice.ps1 act2` | `KexTrudy` | Full compromise: she reads and rewrites, both sides see a "secure channel" |
+| 3 | `./bob act3` | `./trudy act3` | `.\alice.ps1 act3` | `KexTrudy` | `*** CERT CHECK FAILED ***`; no session key is ever agreed |
+
+Act 3 first needs certificates: `./ca` on the CA host, then `./enroll Alice` and `./enroll Bob`.
 
 ## 7. Known limitations
 
@@ -177,5 +181,4 @@ launch order **Bob, then Trudy, then Alice** (wrong order hangs the connection).
 ## 8. Where things used to live
 
 The early planning docs (`DESIGN.md`, `implementation-plan.md`, `IMPLEMENTATION.md`) have been
-removed from the working tree; they survive in git history. This file supersedes them, and the
-current design decisions live under `docs/superpowers/specs/`.
+removed from the working tree; they survive in git history. This file supersedes them.

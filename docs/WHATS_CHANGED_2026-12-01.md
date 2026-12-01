@@ -1,4 +1,6 @@
-# MeTM — What Changed (team catch-up, 1 Dec 2026)
+# MeTM — What changed on 1 Dec 2026 (per-member detail)
+
+> New here? Start with [`START_HERE.md`](START_HERE.md). This page is the detailed changelog, grouped by report chapter.
 
 Read **"Everyone"** first, then your own section. Chapter ownership follows
 `docs/REPORT_STRUCTURE.md`. The revised report is `docs/IT_SEC_Bonus.tex` (upload it to Overleaf).

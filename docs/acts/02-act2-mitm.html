@@ -223,7 +223,7 @@ Alice ──SESSKEY(K_S enc under K_T+)──► Trudy
       under K_S, which Trudy has, so she decrypts and verifies it cleanly. She can read it, edit
       it, then re-encrypt and re-MAC it under K_S&prime; — the key she shares with Bob — and Bob's
       integrity check passes perfectly, because the message really <em>was</em> sealed with the
-      key he's expecting. <code>demo-act2.ps1</code> runs exactly this:
+      key he's expecting. an Act 2 run (<code>./bob act2</code>, <code>./trudy act2</code>, <code>.\alice.ps1 act2</code>) shows exactly this:
     </p>
     <pre><code>Alice types:    Transfer $100 to Bob
 Trudy's log:    EAVESDROPPED "Transfer $100 to Bob"     (decrypted under K_S)

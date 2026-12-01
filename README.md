@@ -2,7 +2,7 @@
 
 A deliberately bare Java chat app (Alice, Bob — no identity claim, no IP check, no crypto to
 start) and an active relay attacker (Trudy), staged across four security levels for an IT
-Security course demo. This file is the setup/run manual. For depth:
+Security course demo. This file is the setup/run manual. **New teammate? Read [`docs/START_HERE.md`](docs/START_HERE.md) first.** For depth:
 
 - **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** — the whole codebase: class layout, wire
   protocols, the 4-stage ladder, known limitations.

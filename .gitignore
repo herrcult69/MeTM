@@ -32,3 +32,12 @@ CLAUDE.md
 
 # Per-machine demo config (holds each machine's own addresses); copy from demo.conf.example
 demo.conf
+
+# Internal planning/design scratch (specs, plans, handoff) - kept local, not shared with the team repo
+docs/superpowers/
+.superpowers/
+
+# Local-only report build artifacts and backups
+docs/*.pdf
+docs/*.bak
+docs/*__Copy_*
