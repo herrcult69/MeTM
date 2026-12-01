@@ -224,5 +224,11 @@ snapshots if anything is off.
 
 Record a screen capture of a clean run beforehand. Worst case, run all three roles on **one**
 machine on loopback (`BOB_IP=127.0.0.1`): `./bob actN`, `./trudy actN`, and point Alice at Trudy's
-port by hand (`java -cp target/classes com.herrcult69.metm.KexAlice 127.0.0.1 6000`). It shows the
-protocol mechanics, just not the real ARP attack.
+port by hand with the Alice class for that act (Act 3 shown):
+
+```sh
+# act0 BareboneAlice · act1 EncryptedAlice <...> "<passphrase>" · act2 KexAlice · act3 TotalFixAlice <...> certs
+java -cp target/classes com.herrcult69.metm.TotalFixAlice 127.0.0.1 6000 certs   # act3
+```
+
+It shows the protocol mechanics, just not the real ARP attack.

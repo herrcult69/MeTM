@@ -245,6 +245,10 @@ final class TotalFixPeer {
         }
     }
 
+    // The proof signs nonce || encryptedSessionKey as one blob with no length delimiter. That is
+    // unambiguous only because both parts are fixed-length (NONCE_LEN bytes and one RSA-2048 block
+    // = 256 bytes); if the key size or NONCE_LEN ever changes, add a length prefix so the two
+    // fields can't be re-split differently.
     private static byte[] sign(PrivateKey key, byte[] data) {
         try {
             Signature sig = Signature.getInstance(SIG_ALGO);

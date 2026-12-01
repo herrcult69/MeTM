@@ -29,6 +29,10 @@ if (-not (Test-Path $cp)) {
     Write-Error "target\classes not found - build first:  mvn -B -q clean package"
 }
 
+# Run from the repo root so a relative CERT_DIR (e.g. "certs") resolves there, not against
+# whatever directory the presenter happened to launch from. Matches the bash wrappers' `cd`.
+Set-Location $root
+
 $bob = $cfg.BOB_IP
 $port = $cfg.BOB_PORT
 Write-Host "Alice ($Act) -> Bob at ${bob}:${port}" -ForegroundColor Cyan
