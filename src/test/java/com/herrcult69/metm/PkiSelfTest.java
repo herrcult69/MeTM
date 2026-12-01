@@ -45,6 +45,7 @@ public final class PkiSelfTest {
         task4_enroll();
         task5_endToEndHandshake();
         reviewFixes_regressions();
+        initiatorMustProveKeyPossession();
 
         System.out.println();
         if (failures == 0) {
@@ -253,6 +254,7 @@ public final class PkiSelfTest {
         Enroll.enroll("Mallory", "127.0.0.1", port, malloryDir);
 
         Cert aliceCert = Cert.loadFromFile(aliceDir.resolve("alice.cert"));
+        PrivateKey alicePriv = Cert.loadPrivateKey(aliceDir.resolve("alice_private.key"));
         Cert bobCert = Cert.loadFromFile(bobDir.resolve("bob.cert"));
         PrivateKey bobPriv = Cert.loadPrivateKey(bobDir.resolve("bob_private.key"));
         Cert malloryCert = Cert.loadFromFile(malloryDir.resolve("mallory.cert"));
@@ -278,7 +280,7 @@ public final class PkiSelfTest {
             bobT.setDaemon(true);
             bobT.start();
             byte[] aliceKey = TotalFixPeer.initiatorHandshake("Alice", aliceIn, aliceOut, "Bob",
-                    aliceCert, caPub);
+                    aliceCert, alicePriv, caPub);
             bobT.join(3000);
             check(aliceKey != null && aliceKey.length == 32
                             && bobKey[0] != null && Arrays.equals(aliceKey, bobKey[0]),
@@ -306,13 +308,118 @@ public final class PkiSelfTest {
             boolean rejected = false;
             try {
                 TotalFixPeer.initiatorHandshake("Alice", aliceIn, aliceOut, "Bob",
-                        aliceCert, caPub);
+                        aliceCert, alicePriv, caPub);
             } catch (IOException e) {
                 rejected = true;
             }
             malT.join(3000);
             check(rejected, "handshake_rejects_wrong_name");
         }
+    }
+
+    // --- Bob must not accept "Alice" on the strength of her (public) certificate alone ----------
+
+    /**
+     * Friend's-eval finding: Bob verified Alice's certificate but never made the initiator prove
+     * it holds Alice's private key. Certificates are public, so anyone could present Alice's
+     * cert, encrypt their own session key to Bob's public key, and be accepted as "Alice"; and
+     * because Bob contributed nothing fresh, a recorded honest handshake could be replayed.
+     */
+    private static void initiatorMustProveKeyPossession() throws Exception {
+        KeyPair ca = rsa();
+        KeyPair aliceKp = rsa();
+        KeyPair bobKp = rsa();
+        Cert aliceCert = Cert.sign("Alice", aliceKp.getPublic(), ca.getPrivate());
+        Cert bobCert = Cert.sign("Bob", bobKp.getPublic(), ca.getPrivate());
+        PublicKey caPub = ca.getPublic();
+
+        // impersonator_with_alices_cert_rejected: present Alice's real cert, then do everything
+        // possible without her private key (encrypt a session key to Bob's real public key).
+        {
+            PipedWriter toBobW = new PipedWriter();
+            BufferedReader bobIn = new BufferedReader(new PipedReader(toBobW, 65536));
+            PipedWriter fromBobW = new PipedWriter();
+            BufferedReader trudyIn = new BufferedReader(new PipedReader(fromBobW, 65536));
+            byte[][] bobKey = startBobResponder(bobIn, new PrintWriter(fromBobW, true), bobCert,
+                    bobKp.getPrivate(), caPub);
+            PrintWriter trudyOut = new PrintWriter(toBobW, true);
+            trudyOut.println("CERT:" + aliceCert.serialize());
+            trudyIn.readLine(); // Bob's CERT line
+            byte[] k = new byte[32];
+            new java.security.SecureRandom().nextBytes(k);
+            javax.crypto.Cipher rsaOaep = javax.crypto.Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
+            rsaOaep.init(javax.crypto.Cipher.ENCRYPT_MODE, bobCert.publicKey());
+            trudyOut.println("SESSKEY:" + Base64.getEncoder().encodeToString(rsaOaep.doFinal(k)));
+            trudyOut.close(); // nothing else she can produce
+            Thread.sleep(1500);
+            check(bobKey[0] == null, "impersonator_with_alices_cert_rejected");
+        }
+
+        // replayed_alice_handshake_rejected: record every line the real Alice sends in an honest
+        // handshake, then replay them verbatim to a fresh Bob.
+        java.util.List<String> recorded = new java.util.ArrayList<>();
+        {
+            PipedWriter aliceW = new PipedWriter();
+            BufferedReader tapIn = new BufferedReader(new PipedReader(aliceW, 65536));
+            PipedWriter toBobW = new PipedWriter();
+            BufferedReader bobIn = new BufferedReader(new PipedReader(toBobW, 65536));
+            PipedWriter fromBobW = new PipedWriter();
+            BufferedReader aliceIn = new BufferedReader(new PipedReader(fromBobW, 65536));
+            PrintWriter tapOut = new PrintWriter(toBobW, true);
+            Thread tap = new Thread(() -> {
+                try {
+                    String line;
+                    while ((line = tapIn.readLine()) != null) {
+                        recorded.add(line);
+                        tapOut.println(line);
+                    }
+                } catch (IOException ignored) {
+                }
+            }, "tap");
+            tap.setDaemon(true);
+            tap.start();
+            byte[][] bobKey = startBobResponder(bobIn, new PrintWriter(fromBobW, true), bobCert,
+                    bobKp.getPrivate(), caPub);
+            byte[] aliceKey = honestAliceHandshake(aliceIn, new PrintWriter(aliceW, true), aliceCert,
+                    aliceKp.getPrivate(), caPub);
+            Thread.sleep(500);
+            check(aliceKey != null && Arrays.equals(aliceKey, bobKey[0]), "honest_handshake_still_agrees");
+        }
+        {
+            PipedWriter toBobW = new PipedWriter();
+            BufferedReader bobIn = new BufferedReader(new PipedReader(toBobW, 65536));
+            PipedWriter fromBobW = new PipedWriter();
+            byte[][] bobKey = startBobResponder(bobIn, new PrintWriter(fromBobW, true), bobCert,
+                    bobKp.getPrivate(), caPub);
+            PrintWriter replayOut = new PrintWriter(toBobW, true);
+            for (String line : new java.util.ArrayList<>(recorded)) {
+                replayOut.println(line);
+            }
+            replayOut.close();
+            Thread.sleep(1500);
+            check(!recorded.isEmpty() && bobKey[0] == null, "replayed_alice_handshake_rejected");
+        }
+    }
+
+    /** Runs Bob's responder handshake on its own thread; slot [0] holds the key iff he accepted. */
+    private static byte[][] startBobResponder(BufferedReader in, PrintWriter out, Cert bobCert,
+            PrivateKey bobPriv, PublicKey caPub) {
+        byte[][] key = new byte[1][];
+        Thread t = new Thread(() -> {
+            try {
+                key[0] = TotalFixPeer.responderHandshake("Bob", in, out, "Alice", bobCert, bobPriv, caPub);
+            } catch (Exception ignored) {
+            }
+        }, "bob-responder");
+        t.setDaemon(true);
+        t.start();
+        return key;
+    }
+
+    /** The real Alice's side of the handshake (she holds her private key). */
+    private static byte[] honestAliceHandshake(BufferedReader in, PrintWriter out, Cert aliceCert,
+            PrivateKey alicePriv, PublicKey caPub) throws IOException {
+        return TotalFixPeer.initiatorHandshake("Alice", in, out, "Bob", aliceCert, alicePriv, caPub);
     }
 
     // --- Regression checks for code-review findings #1/#2/#3 -------------------------------
