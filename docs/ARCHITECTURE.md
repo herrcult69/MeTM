@@ -90,8 +90,18 @@ it for anything:
 2. responder -> initiator : "CERT:" + responder's serialized Cert
    (each side verifies the peer's Cert against the CA's public key immediately; an invalid
    signature logs *** CERT CHECK FAILED *** and aborts the connection)
-3-4. same SESSKEY exchange as Kex, now using the CA-verified public key.
+3. responder -> initiator : "NONCE:" + Base64(32 fresh random bytes N)
+4. initiator -> responder : "SESSKEY:" + Base64(E), E = K_S RSA-OAEP-encrypted under the
+   responder's CA-verified public key
+5. initiator -> responder : "PROOF:" + Base64(SHA256withRSA(initiator's private key, N || E))
+   (the responder verifies PROOF against the key in the initiator's cert before accepting K_S;
+   a bad or missing proof also logs *** CERT CHECK FAILED ***)
 ```
+
+Steps 3 and 5 make authentication mutual. A certificate is public, so presenting Alice's cert
+proves nothing by itself; without the proof, anyone could send Alice's real cert plus a session
+key of their own and be accepted by Bob as "Alice", or replay a recorded handshake. Alice needs
+no matching proof from Bob: K_S is encrypted to Bob's verified key, so only the real Bob can use it.
 
 ## 5. Certificate format & CA
 

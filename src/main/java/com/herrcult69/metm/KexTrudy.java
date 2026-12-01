@@ -120,7 +120,7 @@ public class KexTrudy {
      * the same substitution idea anyway - forge a certificate claiming to be "Bob" - and watch
      * it fail, because we have no CA private key to sign it with. The best we can do is sign
      * it with a key WE generated, which produces a syntactically valid but unverifiable
-     * certificate: exactly option 2 of Trudy's three options against Act 3 (see docs/ARCHITECTURE.md).
+     * certificate: exactly option 2 of the options Trudy has against Act 3 (see docs/ARCHITECTURE.md).
      */
     private static void attemptForgedCertAttack(String aliceCertLine, BufferedReader fromAlice, PrintWriter toAlice) {
         try {

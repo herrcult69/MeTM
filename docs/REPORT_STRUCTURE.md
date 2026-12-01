@@ -60,7 +60,7 @@ A structured report outline and balanced division of work for **4 team members**
 - **Authenticated Handshake (`TotalFixPeer`):**
   - Replaces bare `PUBKEY:` lines with `CERT:` lines; both peers verify the CA signature using `ca_public.key` before trusting the key.
 - **Defense Against `KexTrudy`:**
-  - Analyze Trudy's three options (forward real cert → cannot decrypt; send self-signed forged cert via `Cert.forge` → signature verification fails; forge CA signature → impossible without CA private key).
+  - Analyze Trudy's three options (forward real cert → cannot decrypt; send self-signed forged cert via `Cert.forge` → signature verification fails; forge CA signature → impossible without CA private key; present Alice's real cert to Bob → fails, she can't sign Bob's fresh nonce with Alice's private key).
 - **Evidence:** Screenshot of `CertAuthority` output and `*** CERT CHECK FAILED ***` aborting the connection before any session key is sent.
 
 ### Chapter 7: Evaluation, Residual Limitations & Conclusion

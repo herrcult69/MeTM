@@ -33,7 +33,9 @@ literally what the rubric is checking for (protocol → attack → CA fix).
   just answers in Bob's place.
 - **Why Act 3 blocks it:** Trudy can forward the real cert (then she can't decrypt), send a fake
   self-signed one (signature check fails), or try to forge the CA's signature (she doesn't have
-  the CA's private key). All three fail.
+  the CA's private key), or show Bob Alice's real cert and pose as Alice (Bob makes her sign a
+  fresh nonce with Alice's private key, which she doesn't have — this also blocks replaying an
+  old handshake). All four fail.
 - **Known remaining limitations** — expect this question: no sequence numbers (replay is still
   possible), the CA is a single point of trust with no revocation, and there's no forward secrecy
   (RSA transports the session key directly rather than an ephemeral Diffie-Hellman exchange).

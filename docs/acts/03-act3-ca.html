@@ -139,7 +139,10 @@
 Bob   → Alice: CERT:Bob:MIIBIjANBg...:c3R8mW1q...     (Bob's cert)
    ↳ each side runs peerCert.verify(caPublicKey) THE INSTANT the cert arrives
    ↳ invalid signature → *** CERT CHECK FAILED *** → connection aborts, no key is ever agreed
-Alice → Bob:   SESSKEY:...                             (K_S wrapped under Bob's VERIFIED key)</code></pre>
+Bob   → Alice: NONCE:q7Vd1x...                        (32 fresh random bytes, new every handshake)
+Alice → Bob:   SESSKEY:...                             (K_S wrapped under Bob's VERIFIED key)
+Alice → Bob:   PROOF:...                               (Alice's signature over NONCE + SESSKEY)
+   ↳ Bob checks PROOF against the key in Alice's cert → no valid proof, no session</code></pre>
     <p>
       Verification is the whole game: <code>peerCert.verify(caPublicKey)</code> recomputes the
       signature check over <code>name + ":" + pubkey</code> using the CA's public key. It returns
@@ -154,6 +157,14 @@ Alice → Bob:   SESSKEY:...                             (K_S wrapped under Bob'
       one for <code>"Alice"</code>; any other CA-signed cert is rejected with
       <code>certificate is for "X", expected "Bob"</code>. Without that check, any genuinely
       signed certificate would do.
+    </p>
+    <p>
+      And a certificate is public — it crosses the wire in every handshake — so holding one proves
+      nothing. That's why Alice also signs Bob's fresh nonce with her private key
+      (<code>PROOF:</code>). Bob checks that signature against the key inside her certificate; only
+      the real Alice can produce it, and because the nonce is new every time, an old recorded
+      handshake can't be replayed. Alice needs no such proof from Bob: she wraps the session key
+      under his verified key, so only the real Bob can ever use it.
     </p>
   </section>
 
@@ -202,7 +213,7 @@ Trudy: sent the forged certificate to Alice; waiting to see if TotalFix catches 
 aborting - refusing to continue without a certificate we can verify</code></pre>
     <p>and Trudy's own console confirms it: "certificate check failed on her end, as expected."</p>
 
-    <h3>Why she has no winning move — all three options fail</h3>
+    <h3>Why she has no winning move — every option fails</h3>
     <p>It's worth walking through every option Trudy has, because "why can't she just..." is the
       classic defense question:</p>
     <dl>
@@ -220,6 +231,11 @@ aborting - refusing to continue without a certificate we can verify</code></pre>
         Producing a valid <code>SHA256withRSA</code> signature requires the CA's <em>private</em>
         key, which she doesn't have and (short of breaking RSA or stealing it) can't get. This is
         the entire security guarantee, resting on one secret staying secret.</dd>
+      <dt>Option 4 — show Bob Alice's real certificate and pose as Alice</dt>
+      <dd>The certificate passes every check, because it is genuine. But Bob then demands a
+        signature over his fresh nonce, made with Alice's private key — which Trudy doesn't have.
+        Replaying an old handshake fails the same way: the old signature covers an old nonce.
+        Bob logs <code>*** CERT CHECK FAILED ***</code> and aborts.</dd>
     </dl>
     <p>
       Notice the shape of this: the fix didn't make Trudy's eavesdropping position go away — she's
