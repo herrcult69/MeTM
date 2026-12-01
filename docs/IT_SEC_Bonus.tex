@@ -78,7 +78,7 @@
     keywordstyle=\color{blue},
     numberstyle=\tiny\color{codegray},
     stringstyle=\color{codepurple},
-    basicstyle=\ttfamily\small,
+    basicstyle=\ttfamily\footnotesize,
     breakatwhitespace=false,
     breaklines=true,
     captionpos=b,
@@ -603,42 +603,24 @@ Unlike \texttt{BareboneTrudy}, which acts as a dumb byte relay, \texttt{KexTrudy
 \end{figure}
 
 \section{Observed Results}
-\texttt{KexBob} must be listening before \texttt{KexAlice} connects. After both handshakes complete, Trudy enables \texttt{/replace 100=9000} and Alice sends \texttt{Transfer \$100 to Bob}. Listing~\ref{lst:act2_console} is a real capture of this exact scenario, from an actual local run of the unmodified code (loopback run: on a single machine there is no ARP spoofing or \texttt{iptables} redirect, so Alice is pointed at Trudy's relay port 6000 by hand; in the live lab she dials Bob's real address on port 9000 and Trudy is inserted transparently, so only the addresses and that one port differ). Note that \texttt{KexBob}'s log never shows Alice's address at all: because \texttt{KexTrudy} terminates Alice's TCP connection and opens an entirely new one of her own to Bob, Bob's console reports only Trudy's local address as "Alice's" — a concrete illustration of how fully she sits between them.
+\texttt{KexBob} must be listening before \texttt{KexAlice} connects. After both handshakes complete, Trudy enables \texttt{/replace 100=9000} and Alice sends \texttt{Transfer \$100 to Bob}. Listing~\ref{lst:act2_console} is an excerpt of a real capture of this exact scenario, from an actual local run of the unmodified code (loopback run: on a single machine there is no ARP spoofing or \texttt{iptables} redirect, so Alice is pointed at Trudy's relay port 6000 by hand; in the live lab she dials Bob's real address on port 9000 and Trudy is inserted transparently, so only the addresses and that one port differ). Note that \texttt{KexBob}'s log never shows Alice's address at all: because \texttt{KexTrudy} terminates Alice's TCP connection and opens an entirely new one of her own to Bob, Bob's console reports only Trudy's local address as "Alice's" — a concrete illustration of how fully she sits between them.
 
-\begin{lstlisting}[caption={Observed console output in Act 2 across Alice, Trudy, and Bob (real capture)}, label={lst:act2_console}]
+\begin{lstlisting}[caption={Observed console output in Act 2 across Alice, Trudy, and Bob (real capture, excerpt; \texttt{[...]} marks omitted lines)}, label={lst:act2_console}]
 # --- KexAlice ---
-[Alice] dialing Bob at 127.0.0.1:6000 ...
-[Alice] starting RSA key exchange with Bob (no certificate check yet - see KexTrudy / TotalFix)
-[Alice] sent our RSA public key
-[Alice] received peer's RSA public key
-[Alice] generated a session key and sent it RSA-encrypted under the peer's public key
+[...]
 [Alice] key exchange complete; chat is now AES+HMAC protected under the exchanged session key
-[Alice] connected to Bob at 127.0.0.1:6000
 To Bob (127.0.0.1:6000) > Transfer $100 to Bob
 
 # --- KexTrudy ---
-[Trudy] listening on 6000; will relay to real Bob at 127.0.0.1:9000
-[Trudy] Alice connected from /127.0.0.1:40396
-[Trudy] connected onward to Bob at /127.0.0.1:9000
-[Trudy] intercepting Alice's key exchange, impersonating Bob...
-[Trudy] received Alice's RSA public key
-[Trudy] sent our RSA public key
-[Trudy] decrypted the session key using our private key
+[...]
 [Trudy] got a session key with Alice - she believes she is now talking to Bob
-[Trudy] starting our own key exchange with the real Bob, impersonating Alice...
-[Trudy] sent our RSA public key
-[Trudy] received peer's RSA public key
-[Trudy] generated a session key and sent it RSA-encrypted under the peer's public key
 [Trudy] got a session key with Bob - he believes he is now talking to Alice
 [Trudy] both legs keyed; chat is now fully visible to us in plaintext
 [Trudy] tamper ON: "100" -> "9000"
 [Trudy] Alice->Bob: EAVESDROPPED "Transfer $100 to Bob", TAMPERED -> "Transfer $9000 to Bob"
 
 # --- KexBob ---
-[Bob] starting RSA key exchange with Alice (no certificate check yet - see KexTrudy / TotalFix)
-[Bob] received peer's RSA public key
-[Bob] sent our RSA public key
-[Bob] decrypted the session key using our private key
+[...]
 [Bob] key exchange complete; chat is now AES+HMAC protected under the exchanged session key
 [Bob] connected to Alice at 127.0.0.1:32856
 [Bob] [Alice @ 127.0.0.1:32856] << Transfer $9000 to Bob
@@ -765,28 +747,11 @@ The live demonstration exercises option~2.
 \end{figure}
 
 \section{Observed Results}
-First, \texttt{CertAuthority} is started and each party runs \texttt{Enroll} to obtain its certificate. Listing~\ref{lst:act3_enroll} is a real capture of this enrollment step (loopback addresses; CA public-key/certificate Base64 shortened for readability). Then an honest run (\texttt{TotalFixBob} + \texttt{TotalFixAlice}, no attacker) confirms the five-message handshake of Section~6.1.2 succeeds end to end, including Alice's proof-of-possession signature; Listing~\ref{lst:act3_honest} is a real capture of that run. Finally, \texttt{TotalFixBob} must be listening before \texttt{TotalFixAlice} connects, with \texttt{KexTrudy} intercepting; Listing~\ref{lst:act3_attack} is a real capture of \texttt{KexTrudy}'s forged-certificate attack (option~2 of Section~6.2) being rejected.
+First, \texttt{CertAuthority} is started and each party runs \texttt{Enroll} to obtain its certificate. The enrollment run logs, on each party's own machine, \texttt{generated our key pair locally (private key has not left this machine)} followed by \texttt{enrolled "Alice"; wrote alice\_private.key, alice.cert and ca\_public.key}, and the CA logs one signed certificate per request. Then an honest run (\texttt{TotalFixBob} + \texttt{TotalFixAlice}, no attacker) confirms the five-message handshake of Section~6.1.2 succeeds end to end, including Alice's proof-of-possession signature; Listing~\ref{lst:act3_honest} is a real capture of that run. Finally, \texttt{TotalFixBob} must be listening before \texttt{TotalFixAlice} connects, with \texttt{KexTrudy} intercepting; Listing~\ref{lst:act3_attack} is a real capture of \texttt{KexTrudy}'s forged-certificate attack (option~2 of Section~6.2) being rejected.
 
-\begin{lstlisting}[caption={Real capture: \texttt{CertAuthority} enrollment server and \texttt{Enroll} for Alice and Bob}, label={lst:act3_enroll}]
-# --- CertAuthority (enrollment server, port 7101) ---
-[CA] CA key ready; ca_public.key is in /tmp/act3certs
-[CA] listening for enrollment (CSR) requests on port 7101 ...
-[CA] request from /127.0.0.1:52566 -> CERT:Alice:MIIBIjANBg...(RSA-2048 pubkey, truncated):b7I/l3ch...(signature, truncated)
-[CA] request from /127.0.0.1:52576 -> CERT:Bob:MIIBIjANBg...(RSA-2048 pubkey, truncated):WC8Jnavg...(signature, truncated)
-
-# --- Enroll Alice (on Alice's machine) ---
-[Enroll] generated our key pair locally (private key has not left this machine)
-[Enroll] enrolled "Alice"; wrote alice_private.key, alice.cert and ca_public.key to /tmp/act3certs
-
-# --- Enroll Bob (on Bob's machine) ---
-[Enroll] generated our key pair locally (private key has not left this machine)
-[Enroll] enrolled "Bob"; wrote bob_private.key, bob.cert and ca_public.key to /tmp/act3certs
-\end{lstlisting}
-
-\begin{lstlisting}[caption={Real capture: honest \texttt{TotalFixAlice} $\leftrightarrow$ \texttt{TotalFixBob} handshake, no attacker present}, label={lst:act3_honest}]
+\begin{lstlisting}[caption={Real capture: honest \texttt{TotalFixAlice} $\leftrightarrow$ \texttt{TotalFixBob} handshake, no attacker present; Bob's side excerpted, \texttt{[...]} marks omitted lines}, label={lst:act3_honest}]
 # --- TotalFixBob ---
-[Bob] loaded our certificate and the CA's public key from /tmp/act3certs
-[Bob] exchanging CA-signed certificates with Alice...
+[...]
 [Bob] verified peer's CA-signed certificate for "Alice"
 [Bob] sent our CA-signed certificate for "Bob"
 [Bob] peer proved it holds the private key for "Alice"
