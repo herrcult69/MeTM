@@ -29,3 +29,6 @@ certs/
 
 # Agent-specific instructions (Claude Code); see AGENTS.md for the repo's generic agent guide
 CLAUDE.md
+
+# Per-machine demo config (holds each machine's own addresses); copy from demo.conf.example
+demo.conf

@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Bob — the honest responder, run on Bob's Linux VM.
+#   ./bob act0 | act1 | act2 | act3
+set -euo pipefail
+root="$(cd "$(dirname "$0")" && pwd)"
+
+BOB_PORT=9000
+CERT_DIR=certs
+PASSPHRASE="correct horse battery staple"
+[ -f "$root/demo.conf" ] && source "$root/demo.conf"
+
+cp="$root/target/classes"
+[ -d "$cp" ] || { echo "target/classes not found - build first:  mvn -B -q clean package" >&2; exit 1; }
+cd "$root"
+
+case "${1:-}" in
+  act0) exec java -cp "$cp" com.herrcult69.metm.BareboneBob  "$BOB_PORT" ;;
+  act1) exec java -cp "$cp" com.herrcult69.metm.EncryptedBob "$BOB_PORT" "$PASSPHRASE" ;;
+  act2) exec java -cp "$cp" com.herrcult69.metm.KexBob       "$BOB_PORT" ;;
+  act3) exec java -cp "$cp" com.herrcult69.metm.TotalFixBob  "$BOB_PORT" "$CERT_DIR" ;;
+  *)    echo "usage: ./bob {act0|act1|act2|act3}" >&2; exit 1 ;;
+esac

@@ -46,18 +46,22 @@ separator differs by OS (`;` on Windows, `:` on Linux/macOS).
 
 ## Running
 
-Every demo is three processes started **in this exact order: Bob, then Trudy, then Alice.**
-Starting Alice first will hang the connection — there's no retry/backoff on her side.
+Every demo is three roles started **in this exact order: Bob, then Trudy, then Alice.** Starting
+Alice first will hang the connection — there's no retry/backoff on her side. Each machine runs one
+role through a wrapper that reads `demo.conf` (copied from `demo.conf.example`): `alice.ps1` on
+the Windows host, `bob` / `trudy` / `ca` / `enroll` (bash) on the Linux VMs — e.g. `./bob act2`,
+`./trudy act2`, `./alice.ps1 act2`. Alice always dials Bob's real `BOB_IP:BOB_PORT`; Trudy's 6000
+port is internal, reached via an `iptables` REDIRECT. The raw commands each wrapper runs:
 
 ```sh
 java -cp target/classes com.herrcult69.metm.KexBob 9000
-java -cp target/classes com.herrcult69.metm.KexTrudy 6000 127.0.0.1 9000
-java -cp target/classes com.herrcult69.metm.KexAlice 127.0.0.1 6000
+java -cp target/classes com.herrcult69.metm.KexTrudy 6000 <BOB_IP> 9000
+java -cp target/classes com.herrcult69.metm.KexAlice <BOB_IP> 9000
 ```
 
-On Windows, `demo-act0.ps1`..`demo-act3.ps1` automate this (see `README.md` section 3). Act 3
-needs `certs/` generated first via `CertAuthority` — `certs/` is `.gitignore`d and must never be
-committed (it holds private keys).
+Act 3 needs certs first: run `./ca` (server), then `./enroll Alice` / `./enroll Bob` (names are
+case-sensitive). `certs/` is `.gitignore`d and must never be committed (it holds private keys).
+Full demo-day runbook — VM/LAN setup, ARP spoof, REDIRECT, captures — is `docs/DEMO_MANUAL.md`.
 
 ## Conventions
 

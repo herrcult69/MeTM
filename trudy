@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Trudy — the attacker's relay, run on Trudy's Linux VM.
+#   ./trudy act0 | act1 | act2 | act3
+# This starts ONLY the Java relay (listens on TRUDY_PORT, forwards to Bob). The
+# network-level attack — ARP spoofing and the iptables REDIRECT that steers
+# Alice's traffic into this relay — is run by hand; see docs/DEMO_MANUAL.md.
+set -euo pipefail
+root="$(cd "$(dirname "$0")" && pwd)"
+
+BOB_IP=127.0.0.1
+BOB_PORT=9000
+TRUDY_PORT=6000
+[ -f "$root/demo.conf" ] && source "$root/demo.conf"
+
+cp="$root/target/classes"
+[ -d "$cp" ] || { echo "target/classes not found - build first:  mvn -B -q clean package" >&2; exit 1; }
+cd "$root"
+
+case "${1:-}" in
+  # Act 0 and Act 1 both use the passive/dumb relay (it only forwards; in Act 1 it
+  # sees ciphertext). Act 2 and Act 3 use the active key-swapping attacker.
+  act0|act1) exec java -cp "$cp" com.herrcult69.metm.BareboneTrudy "$TRUDY_PORT" "$BOB_IP" "$BOB_PORT" ;;
+  act2|act3) exec java -cp "$cp" com.herrcult69.metm.KexTrudy      "$TRUDY_PORT" "$BOB_IP" "$BOB_PORT" ;;
+  *)         echo "usage: ./trudy {act0|act1|act2|act3}" >&2; exit 1 ;;
+esac
