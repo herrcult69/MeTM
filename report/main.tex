@@ -1,0 +1,507 @@
+\documentclass[12pt,a4paper]{report}
+
+% =========================================================
+% PACKAGES
+% =========================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese,english]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{setspace}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, backgrounds}
+
+\geometry{
+    top=2.5cm,
+    bottom=2.5cm,
+    left=3cm,
+    right=2.5cm
+}
+
+\setstretch{1.25}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    urlcolor=blue,
+    citecolor=black
+}
+
+\titleclass{\chapter}{straight}
+
+\titleformat{\chapter}[hang]
+  {\normalfont\bfseries\Large}
+  {\chaptername\ \thechapter}
+  {10pt}
+  {\Large}
+
+\titleformat{\section}
+  {\normalfont\bfseries\large}
+  {\thesection}
+  {1em}
+  {}
+
+\titleformat{\subsection}
+  {\normalfont\large\itshape}
+  {\thesubsection}
+  {1em}
+  {}
+\titlespacing*{\chapter}{0pt}{20pt}{20pt}
+
+% =========================================================
+% CODE STYLE
+% =========================================================
+\definecolor{codegreen}{rgb}{0,0.5,0}
+\definecolor{codegray}{rgb}{0.45,0.45,0.45}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.96,0.96,0.96}
+
+\lstdefinestyle{pythonstyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{blue},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\small,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=8pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=4,
+    frame=single
+}
+
+\lstset{style=pythonstyle}
+
+% =========================================================
+% PROJECT INFORMATION -- EDIT THESE VALUES
+% =========================================================
+\newcommand{\projecttitle}{Man-in-the-Middle Attack Simulation}
+\newcommand{\coursename}{IT Security}
+\newcommand{\instructor}{Dr. Thai Chuyen Dai Chan}
+\newcommand{\faculty}{Faculty of Electrical and Computer Engineering}
+\newcommand{\university}{Vietnamese-German University}
+
+
+\begin{document}
+
+% =========================================================
+% TITLE PAGE
+% =========================================================
+\begin{titlepage}
+    \centering
+
+
+    % Put your logo file in the same folder and name it vgu_logo.png
+    % If you do not have it yet, leave the placeholder box.
+    \begin{flushleft}
+    \IfFileExists{vgu_logo.png}{
+        \includegraphics[width=6cm]{vgu_logo.png}
+    }{
+        \fbox{
+            \parbox[c][3cm][c]{6cm}{
+                \centering
+                \textbf{Place VGU Logo Here}\\
+                \small vgu\_logo.png
+            }
+        }
+    }
+    \end{flushleft}
+
+    {\Large \textbf{\university} \par}
+    \vspace{0.2cm}
+    {\large \faculty \par}
+    \vspace{0.8cm}
+
+    {\Large \textbf{BONUS PROJECT} \par}
+    \vspace{0.2cm}
+
+    {\LARGE \bfseries \projecttitle \par}
+
+    \vspace{1cm}
+
+    \begin{tabular}{rl}
+        \textbf{Course Title:} & \coursename \\
+        \textbf{Instructor:} & \instructor \\
+    \end{tabular}
+
+    \vspace{1.5cm}
+
+    {\large \textbf{Group Members} \par}
+    \vspace{0.5cm}
+
+    \renewcommand{\arraystretch}{1.5}
+    \begin{tabular}{|c|p{6cm}|p{4cm}|}
+        \hline
+        \textbf{No.} & \textbf{Name} & \textbf{Student ID} \\
+        \hline
+        1 & Trần Ninh Nhật Minh & 10423077 \\
+        \hline
+        2 & Lê Huỳnh Văn Hoá & 10423041 \\
+        \hline
+        3 & Ninh Hoàng Quân & 10423097 \\
+        \hline
+        4 & Nguyễn Duy Khánh & 10423056 \\
+        \hline
+    \end{tabular}
+
+
+
+\end{titlepage}
+
+% =========================================================
+% FRONT MATTER
+% =========================================================
+\pagenumbering{roman}
+
+\tableofcontents
+\newpage
+
+\chapter{Introduction and System Architecture}
+
+\section{Problem Statement and Objectives}
+Modern network communication relies heavily on TCP/IP to deliver data reliably between endpoints. However, reliability is not security. An ordinary TCP socket application guarantees ordered, error-checked byte delivery, yet it provides zero cryptographic protection on its own: it offers no confidentiality (anyone on the path can read the traffic), no integrity (anyone on the path can modify, drop, or inject bytes undetected), and no authentication (neither endpoint has proof of who is actually on the other side of the connection).
+
+On a shared or untrusted local area network (LAN)—such as a campus Wi-Fi network, corporate segment, or public hotspot—this lack of built-in security becomes immediately exploitable one layer below TCP, in the Address Resolution Protocol (ARP). Because ARP performs no authentication, an attacker sharing the same local segment can send forged ARP replies to redirect traffic between two victims through the attacker's own machine without breaking connectivity. Once positioned in the middle, the attacker achieves complete control over any unprotected application-layer protocol running on top.
+
+The objective of the MeTM (Man-in-the-Middle) project is to design, implement, and demonstrate a progressive 4-stage security ladder on top of a real client/server TCP chat application. Rather than jumping directly to a finished protocol, the project builds four complete, runnable stages—each adding one security mechanism, testing it against a live attacker, exposing its exact remaining weakness, and motivating the next layer of defense:
+
+\begin{itemize}
+    \item \textbf{Act 0:} the baseline vulnerability of plaintext TCP communication under an active Man-in-the-Middle (MITM) relay
+    \item \textbf{Act 1:} introduce confidentiality and integrity via authenticated symmetric encryption (AES-256-CBC + HMAC-SHA256) to defeat a passive/dumb relay
+    \item \textbf{Act 2:} expose the limits of unauthenticated encryption by attacking an over-the-wire RSA key exchange with an active public-key substitution attack
+    \item \textbf{Act 3:} close the authentication gap using an offline Certificate Authority (CA) and digitally signed certificates, while explicitly identifying residual real-world limitations
+\end{itemize}
+
+\section{System Overview}
+\subsection{Roles in the System}
+Every demonstration in MeTM involves three independent processes communicating over TCP sockets (launched in the fixed order Bob → Trudy → Alice):
+\begin{itemize}
+    \item \textbf{Bob (Server / Responder):} Listens on a designated TCP port (default 9000), accepts an incoming connection, and exchanges full-duplex text messages with Alice.
+    \item \textbf{Alice (Client / Initiator):} Dials Bob's IP address and port to initiate the chat session (and, in later stages, initiates the cryptographic handshake).
+    \item \textbf{Trudy (Man-in-the-Middle Attacker):} Sits transparently between Alice and Bob—either via network-layer ARP spoofing and port redirection on a local LAN, or via a local relay port (default 6000) during controlled rehearsals. Trudy maintains two separate TCP connections (one facing Alice, one facing Bob) and exposes an interactive operator console to eavesdrop, rewrite (/replace), drop (/drop), inject (/toalice, /tobob), corrupt (/bitflip), or replay (/replay) traffic in real time.
+\end{itemize}
+
+\subsection{Implementation and Design Choices}
+MeTM is implemented in Java 11 under the package com.herrcult69.metm using zero external dependencies—relying exclusively on standard JDK networking (java.net.Socket, ServerSocket) and standard Java Cryptography Architecture (javax.crypto, java.security) primitives. All stages share a common line-oriented chat loop terminated by the literal control line EOF END and a unified timestamped console logger (Log).
+
+Classes follow a consistent <Stage><Role> naming convention (e.g., BareboneAlice, EncryptedBob, KexTrudy, TotalFixPeer) so that each stage is a self-contained, independently runnable program rather than a conceptual diff.
+
+\section{System Architecture}
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=1.0\textwidth]{three_entities.png}
+    \caption{High-Level 3-Node System Architecture}
+    \label{fig:three-entities}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=1.0\textwidth]{work_flow.png}
+    \caption{4-Act Security Ladder}
+    \label{fig:work-flow}
+\end{figure}
+
+\chapter{Theoretical Foundations}
+\section{Core Security Properties and Network-Layer MITM}
+\subsection{Core Security Properties}
+Secure communication over an untrusted network rests on three distinct cryptographic guarantees. A central theme of the MeTM project is that these properties are independent: achieving one or two does not automatically provide the third.
+
+\begin{itemize}
+    \item \textbf{Confidentiality:} Ensures that transmitted data can only be read by the intended communicating parties. Even if an eavesdropper captures every packet on the wire, the content remains unintelligible without the secret decryption key. In MeTM, confidentiality is introduced in Act 1 via symmetric encryption (AES-256-CBC).
+    \item \textbf{Integrity:} Ensures that any unauthorized modification, truncation, or injection of data in transit is detected by the receiver. Encryption alone does not guarantee integrity—for example, CBC-mode ciphertexts are malleable and vulnerable to bit-flipping attacks. In MeTM, integrity is enforced using a keyed Message Authentication Code (HMAC-SHA256) in an Encrypt-then-MAC construction.
+    \item \textbf{Authentication:}  
+\end{itemize}
+
+% CHAPTER 5: ACT 2 - HANDSHAKE MITM
+\chapter{Act 2: Handshake MITM (Public-Key Substitution)}
+\label{chap:act2}
+
+\section{Protocol and Implementation (\texttt{KexPeer}, \texttt{KexAlice}, \texttt{KexBob})}
+In Act 1 (\texttt{EncryptedPeer}), Alice and Bob achieved confidentiality and integrity against a passive relay (\texttt{BareboneTrudy}), but only by relying on a hardcoded pre-shared passphrase. Due to the fact that pre-shared secrets do not scale across untrusted networks, Stage 3 (\texttt{KexPeer}) replaces the static passphrase with an over-the-wire RSA-2048 key exchange executed once at the start of each TCP connection.
+
+\subsection{Handshake Wire Protocol}
+The key agreement is implemented in \texttt{KexPeer.initiatorHandshake} (for \texttt{KexAlice}) and \texttt{KexPeer.responderHandshake} (for \texttt{KexBob}). Both peers generate fresh ephemeral RSA-2048 key pairs per session and exchange four steps:
+\begin{enumerate}
+    \item \textbf{Initiator $\rightarrow$ Responder:} \texttt{PUBKEY:<Base64(X.509 RSA-2048 public key $K_A^+$)>}
+    \item \textbf{Responder $\rightarrow$ Initiator:} \texttt{PUBKEY:<Base64(X.509 RSA-2048 public key $K_B^+$)>}
+    \item \textbf{Session Key Transport:} \texttt{KexAlice} generates a random 32-byte session key $K_S$ using \texttt{SecureRandom}, encrypts it with \texttt{RSA/ECB/OAEPWithSHA-256AndMGF1Padding} under $K_B^+$, and sends:
+    \[
+        \texttt{SESSKEY:<Base64(RSA-OAEP-SHA256(}K_B^+\texttt{, } K_S\texttt{))>}
+    \]
+    \item \textbf{Session Key Recovery:} \texttt{KexBob} decrypts the \texttt{SESSKEY:} payload with his private key $K_B^-$ to recover $K_S$.
+\end{enumerate}
+
+Once $K_S$ is established, both sides derive separate encryption and authentication keys using domain-separated SHA-256 hashes:
+\[
+    K_{\text{enc}} = \text{SHA-256}(\texttt{"ENC:"} \parallel K_S), \qquad
+    K_{\text{mac}} = \text{SHA-256}(\texttt{"MAC:"} \parallel K_S).
+\]
+From this point onward, the chat loop uses the exact same Encrypt-then-MAC wire format as Act 1:
+\[
+    \text{Base64}\big(\,\text{IV}_{16\text{B}} \;\parallel\; \text{AES-256-CBC}(K_{\text{enc}}, \text{plaintext}) \;\parallel\; \text{HMAC-SHA256}(K_{\text{mac}}, \text{IV} \parallel \text{ciphertext})\,\big).
+\]
+
+\subsection{The Deliberate Vulnerability}
+Neither \texttt{initiatorHandshake} nor \texttt{responderHandshake} performs any identity check on the received \texttt{PUBKEY:} line. Whichever X.509-encoded RSA public key arrives on the socket is parsed by \texttt{readPubkeyLine} and trusted on sight.
+
+\section{Attack Scenario (\texttt{KexTrudy} --- Public-Key Substitution)}
+Unlike \texttt{BareboneTrudy}, which acts as a dumb byte relay, \texttt{KexTrudy} is an active man-in-the-middle positioned in the forwarding path \emph{before} the handshake begins. Because \texttt{KexTrudy} cannot decrypt traffic protected by an honest end-to-end RSA handshake, she splits the connection into two independent legs and substitutes her own RSA public key $K_T^+$ on both sides:
+\begin{enumerate}
+    \item \textbf{Leg 1 (Alice $\leftrightarrow$ Trudy):} \texttt{KexAlice} connects to \texttt{KexTrudy} (port \texttt{6000}) believing she is talking to Bob and sends \texttt{PUBKEY:<$K_A^+$>}. \texttt{KexTrudy} detects the \texttt{PUBKEY:} prefix, calls \texttt{KexPeer.responderHandshakeAfterPubkey}, and replies with her own public key \texttt{PUBKEY:<$K_T^+$>}. Alice encrypts $K_S$ under $K_T^+$, allowing Trudy to decrypt and recover $K_S$.
+    \item \textbf{Leg 2 (Trudy $\leftrightarrow$ Bob):} \texttt{KexTrudy} opens a separate TCP connection to \texttt{KexBob} (port \texttt{9000}) and invokes \texttt{KexPeer.initiatorHandshake}, impersonating Alice with her own RSA key pair. Bob replies with \texttt{PUBKEY:<$K_B^+$>}, and Trudy establishes a second, independent session key $K_S'$ with Bob.
+    \item \textbf{Live Interception and Tampering (\texttt{KexTrudy.pump}):} Trudy derives two sets of symmetric keys: $(K_{\text{enc}}, K_{\text{mac}})$ from $K_S$ for Alice, and $(K_{\text{enc}}', K_{\text{mac}}')$ from $K_S'$ for Bob. When Alice sends \texttt{"Transfer \$100 to Bob"}, Trudy decrypts it under Alice's leg, logs \texttt{EAVESDROPPED}, rewrites \texttt{"\$100"} to \texttt{"\$9000"} via \texttt{/replace \$100=\$9000}, and re-encrypts and re-MACs \texttt{"Transfer \$9000 to Bob"} under Bob's leg.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    >=Stealth,
+    actor/.style={draw, rounded corners=3pt, minimum width=2.6cm, minimum height=0.8cm, font=\bfseries\small, fill=white},
+    msg/.style={->, thick},
+    note/.style={font=\scriptsize\ttfamily, fill=white, inner sep=1.5pt},
+    box/.style={draw, rounded corners=2pt, font=\scriptsize, align=center, inner sep=3pt}
+]
+    \def\xA{0}
+    \def\xT{6.0}
+    \def\xB{12.0}
+
+    \node[actor, draw=blue!70!black, text=blue!70!black] (A) at (\xA, 0) {KexAlice};
+    \node[actor, draw=red!75!black, text=red!75!black]   (T) at (\xT, 0) {KexTrudy (MITM)};
+    \node[actor, draw=green!55!black, text=green!55!black] (B) at (\xB, 0) {KexBob};
+
+    \begin{pgfonlayer}{background}
+        \draw[dashed, gray!70] (\xA, -0.4) -- (\xA, -9.5);
+        \draw[dashed, gray!70] (\xT, -0.4) -- (\xT, -9.5);
+        \draw[dashed, gray!70] (\xB, -0.4) -- (\xB, -9.5);
+    \end{pgfonlayer}
+
+    % Leg 1
+    \draw[msg, blue!70!black] (\xA, -1.2) -- node[note, above] {PUBKEY:<$K_A^+$>} (\xT, -1.2);
+    \draw[msg, red!75!black]  (\xT, -2.0) -- node[note, above] {PUBKEY:<$K_T^+$> (swapped!)} (\xA, -2.0);
+    \draw[msg, blue!70!black] (\xA, -2.9) -- node[note, above] {SESSKEY:<RSA($K_T^+$, $K_S$)>} (\xT, -2.9);
+    \node[box, draw=red!75!black, fill=red!5] at (\xT, -3.6) {Decrypts $K_S$ with $K_T^-$};
+
+    % Leg 2
+    \draw[msg, red!75!black]   (\xT, -4.4) -- node[note, above] {PUBKEY:<$K_T^+$> (as Alice)} (\xB, -4.4);
+    \draw[msg, green!55!black] (\xB, -5.2) -- node[note, above] {PUBKEY:<$K_B^+$>} (\xT, -5.2);
+    \draw[msg, red!75!black]   (\xT, -6.0) -- node[note, above] {SESSKEY:<RSA($K_B^+$, $K_S'$)>} (\xB, -6.0);
+
+    % Key summary
+    \node[box, draw=blue!70!black, fill=blue!5]   at (\xA, -6.8) {Shared key: $K_S$};
+    \node[box, draw=red!75!black, fill=red!5]     at (\xT, -6.8) {Holds BOTH $K_S$ and $K_S'$};
+    \node[box, draw=green!55!black, fill=green!5] at (\xB, -6.8) {Shared key: $K_S'$};
+
+    % Chat tampering
+    \draw[msg, blue!70!black] (\xA, -7.7) -- node[note, above] {AES+HMAC($K_S$, "Transfer \$100 to Bob")} (\xT, -7.7);
+    \node[box, draw=red!75!black, fill=red!5] at (\xT, -8.4) {\texttt{EAVESDROPPED} $\rightarrow$ \texttt{/replace \$100=\$9000}};
+    \draw[msg, red!75!black] (\xT, -9.1) -- node[note, above] {AES+HMAC($K_S'$, "Transfer \$9000 to Bob")} (\xB, -9.1);
+\end{tikzpicture}%
+}
+\caption{Act 2 Public-Key Substitution Attack by \texttt{KexTrudy}}
+\label{fig:act2-mitm}
+\end{figure}
+
+\section{Observed Results}
+The demo is launched in the mandatory order (\texttt{KexBob} $\rightarrow$ \texttt{KexTrudy} $\rightarrow$ \texttt{KexAlice}). After both handshakes complete, Trudy enables \texttt{/replace \$100=\$9000} and Alice sends \texttt{Transfer \$100 to Bob}.
+
+\begin{lstlisting}[caption={Observed console output in Act 2 across Alice, Trudy, and Bob}]
+# --- KexAlice ---
+21:10:02.114 [Alice] starting RSA key exchange with Bob (no certificate check yet - see KexTrudy / TotalFix)
+21:10:02.410 [Alice] sent our RSA public key
+21:10:02.425 [Alice] received peer's RSA public key
+21:10:02.441 [Alice] generated a session key and sent it RSA-encrypted under the peer's public key
+21:10:02.442 [Alice] key exchange complete; chat is now AES+HMAC protected under the exchanged session key
+To Bob (127.0.0.1:6000) > Transfer $100 to Bob
+
+# --- KexTrudy ---
+21:10:02.412 [Trudy] intercepting Alice's key exchange, impersonating Bob...
+21:10:02.445 [Trudy] got a session key with Alice - she believes she is now talking to Bob
+21:10:02.446 [Trudy] starting our own key exchange with the real Bob, impersonating Alice...
+21:10:02.702 [Trudy] got a session key with Bob - he believes he is now talking to Alice
+21:10:02.703 [Trudy] both legs keyed; chat is now fully visible to us in plaintext
+/replace $100=$9000
+21:10:10.018 [Trudy] tamper ON: "$100" -> "$9000"
+21:10:15.331 [Trudy] Alice->Bob: EAVESDROPPED "Transfer $100 to Bob", TAMPERED -> "Transfer $9000 to Bob"
+
+# --- KexBob ---
+21:10:02.700 [Bob] key exchange complete; chat is now AES+HMAC protected under the exchanged session key
+21:10:15.333 [Bob] [Alice @ 127.0.0.1:54312] << Transfer $9000 to Bob
+\end{lstlisting}
+
+\section{Security Analysis and Gap}
+\begin{itemize}
+    \item \textbf{Key Insight:} \emph{Not a single cryptographic primitive failed.} RSA-2048 OAEP, AES-256-CBC, and HMAC-SHA256 all functioned mathematically as designed. Both Alice and Bob logged \texttt{"key exchange complete"}, and Bob's HMAC verification succeeded without triggering \texttt{*** TAMPER DETECTED ***}.
+    \item \textbf{Root Cause:} An unauthenticated key exchange proves only that a peer holds the private key matching whichever public key arrived on the wire---not that the key belongs to Alice or Bob.
+    \item \textbf{Takeaway:} \textbf{Confidentiality $+$ Integrity $\neq$ Authentication.}
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Security Properties Achieved in Act 2 (\texttt{KexPeer} under \texttt{KexTrudy})}
+\label{tab:act2-eval}
+\begin{tabular}{@{}lcp{9.5cm}@{}}
+\toprule
+\textbf{Property} & \textbf{Achieved?} & \textbf{Reason} \\
+\midrule
+Confidentiality & \textbf{Broken} & \texttt{KexTrudy} holds both $K_S$ and $K_S'$ and reads every message in plaintext. \\
+Integrity & \textbf{Broken} & \texttt{KexTrudy} re-encrypts and re-MACs modified messages under Bob's key $K_S'$. \\
+Authentication & \textbf{No} & No mechanism binds a \texttt{PUBKEY:} to a peer's real identity. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+% CHAPTER 6: ACT 3 - COMPLETE FIX WITH CA CERTIFICATES
+\chapter{Act 3: Complete Fix with CA Certificates (\texttt{TotalFix})}
+\label{chap:act3}
+
+\section{Protocol and Implementation (\texttt{CertAuthority}, \texttt{Cert}, \texttt{TotalFixPeer})}
+To defeat public-key substitution, peers must verify \emph{who} owns a public key before encrypting a session key under it. Stage 4 (\texttt{TotalFix}) introduces an offline Certificate Authority (\texttt{CertAuthority}) that binds each peer's identity to its RSA-2048 public key via digital signatures.
+
+\subsection{Offline CA and Certificate Format}
+Before running \texttt{TotalFixAlice} or \texttt{TotalFixBob}, \texttt{CertAuthority} is executed once offline to populate the \texttt{certs/} directory:
+\begin{itemize}
+    \item \texttt{CertAuthority.main} generates an ephemeral CA RSA-2048 key pair; the CA private key exists only in memory for that run and is never written to disk.
+    \item It generates separate RSA-2048 key pairs for \texttt{"Alice"} and \texttt{"Bob"}, signs each peer's certificate with \texttt{SHA256withRSA} via \texttt{Cert.sign}, and writes \texttt{ca\_public.key}, \texttt{alice.cert}, \texttt{bob.cert}, \texttt{alice\_private.key}, and \texttt{bob\_private.key}.
+\end{itemize}
+
+Each \texttt{Cert} object serializes to a single line:
+\[
+    \texttt{name:Base64(X.509 pubkey):Base64(signature)}
+\]
+where the \texttt{SHA256withRSA} signature covers the UTF-8 bytes of \texttt{name + ":" + Base64(pubkey)} (see \texttt{Cert.signedData}). Both peers load \texttt{ca\_public.key} out-of-band as their trust anchor.
+
+\subsection{Authenticated Handshake (\texttt{TotalFixPeer})}
+\texttt{TotalFixPeer} keeps the same \texttt{SESSKEY:} transport and AES+HMAC chat loop as \texttt{KexPeer}, but replaces bare \texttt{PUBKEY:} lines with \texttt{CERT:} lines:
+\begin{enumerate}
+    \item \textbf{Initiator $\rightarrow$ Responder:} \texttt{CERT:<Alice's serialized Cert>}
+    \item \textbf{Responder $\rightarrow$ Initiator:} \texttt{CERT:<Bob's serialized Cert>}
+    \item \textbf{Immediate Verification:} As soon as \texttt{readCertLine} parses a peer's certificate, \texttt{TotalFixPeer} calls \texttt{peerCert.verify(caPublicKey)}. If verification returns \texttt{false}, it throws \texttt{CertVerificationException}, logs \texttt{*** CERT CHECK FAILED ***}, and aborts immediately via \texttt{System.exit(2)} \emph{before} any \texttt{SESSKEY:} is generated or sent.
+    \item \textbf{Key Transport:} Only after verification succeeds does Alice encrypt $K_S$ under Bob's CA-verified public key.
+\end{enumerate}
+
+\section{Defense Against \texttt{KexTrudy}}
+When the exact same \texttt{KexTrudy} binary intercepts a \texttt{TotalFix} session, she reads \texttt{CERT:} instead of \texttt{PUBKEY:} and enters \texttt{KexTrudy.attemptForgedCertAttack}. Trudy has only three possible options, all of which fail:
+\begin{enumerate}
+    \item \textbf{Forward Bob's real certificate unmodified:} Alice's \texttt{peerCert.verify(caPublicKey)} succeeds, so Alice encrypts $K_S$ under Bob's real public key. Because Trudy does not possess \texttt{bob\_private.key}, she cannot decrypt \texttt{SESSKEY:} and cannot learn $K_S$.
+    \item \textbf{Send a self-signed forged certificate (\texttt{Cert.forge}):} \texttt{KexTrudy} generates her own RSA-2048 key pair and calls \texttt{Cert.forge("Bob", trudyKeys.getPublic(), trudyKeys.getPrivate())}. Although syntactically valid and claiming the name \texttt{"Bob"}, its signature was produced by Trudy's key rather than the CA's. \texttt{TotalFixAlice} rejects it immediately with \texttt{*** CERT CHECK FAILED ***}.
+    \item \textbf{Forge the CA's signature directly:} Computationally infeasible without the CA's RSA-2048 private key.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    >=Stealth,
+    actor/.style={draw, rounded corners=3pt, minimum width=2.6cm, minimum height=0.75cm, font=\bfseries\small, fill=white},
+    msg/.style={->, thick},
+    note/.style={font=\scriptsize\ttfamily, fill=white, inner sep=1.5pt},
+    box/.style={draw, rounded corners=2pt, font=\scriptsize, align=center, inner sep=4pt}
+]
+    \def\xA{0}
+    \def\xT{6.0}
+    \def\xB{12.0}
+
+    % Offline CA
+    \node[box, draw=purple!70!black, fill=purple!5, minimum width=13.5cm] (CA) at (6.0, 1.8) {
+        \textbf{Offline Provisioning (\texttt{CertAuthority})} --- Generates ephemeral CA key pair (CA private key discarded)\\
+        Signs \texttt{alice.cert} \& \texttt{bob.cert} with \texttt{SHA256withRSA}; distributes \texttt{ca\_public.key} to both peers
+    };
+
+    % Actors
+    \node[actor, draw=blue!70!black, text=blue!70!black]   (A) at (\xA, 0) {TotalFixAlice};
+    \node[actor, draw=red!75!black, text=red!75!black]     (T) at (\xT, 0) {KexTrudy (MITM)};
+    \node[actor, draw=green!55!black, text=green!55!black] (B) at (\xB, 0) {TotalFixBob};
+
+    \begin{pgfonlayer}{background}
+        \draw[dashed, gray!70] (\xA, -0.4) -- (\xA, -5.2);
+        \draw[dashed, gray!70] (\xT, -0.4) -- (\xT, -5.2);
+        \draw[dashed, gray!70] (\xB, -0.4) -- (\xB, -5.2);
+    \end{pgfonlayer}
+
+    \draw[msg, blue!70!black] (\xA, -1.2) -- node[note, above] {CERT:<Alice's CA-signed Cert>} (\xT, -1.2);
+    \node[box, draw=red!75!black, fill=red!5] at (\xT, -2.0) {\texttt{Cert.forge("Bob", $K_T^+$, $K_T^-$)}\\(no CA private key)};
+    \draw[msg, red!75!black] (\xT, -3.0) -- node[note, above] {CERT:<Forged "Bob" Cert>} (\xA, -3.0);
+
+    \node[box, draw=red!75!black, fill=red!10] at (\xA, -4.1) {
+        \texttt{peerCert.verify(caPublicKey) == false}\\
+        \texttt{*** CERT CHECK FAILED ***}\\
+        \texttt{System.exit(2)} (connection aborted)
+    };
+
+    \node[box, draw=green!55!black, fill=green!5] at (\xB, -4.1) {
+        Never receives \texttt{SESSKEY:}\\
+        No session key leaked
+    };
+\end{tikzpicture}%
+}
+\caption{Act 3 Offline CA Provisioning (\texttt{CertAuthority}) and Certificate Verification (\texttt{TotalFixPeer}) Blocking \texttt{KexTrudy}}
+\label{fig:act3-ca}
+\end{figure}
+
+\section{Observed Results}
+First, \texttt{CertAuthority} is executed once to populate \texttt{certs/}. Then \texttt{TotalFixBob}, \texttt{KexTrudy}, and \texttt{TotalFixAlice} are launched in order.
+
+\begin{lstlisting}[caption={Observed console output for \texttt{CertAuthority}, \texttt{KexTrudy}, and \texttt{TotalFixAlice} in Act 3}]
+# --- CertAuthority (offline setup) ---
+21:15:01.012 [CA] generated a CA key pair (private key exists only for this run, never written to disk)
+21:15:01.284 [CA] signed a certificate for Alice -> certs/alice.cert / certs/alice_private.key
+21:15:01.519 [CA] signed a certificate for Bob -> certs/bob.cert / certs/bob_private.key
+21:15:01.520 [CA] wrote certs/ca_public.key
+
+# --- KexTrudy ---
+21:15:12.104 [Trudy] intercepted Alice's real CA-signed certificate for "Alice"
+21:15:12.340 [Trudy] forging a certificate claiming to be "Bob" - no CA private key available, so it's self-signed and will not verify
+21:15:12.341 [Trudy] sent the forged certificate to Alice; waiting to see if TotalFix catches it...
+21:15:12.349 [Trudy] Alice closed the connection without completing the handshake - certificate check failed on her end, as expected. Stage 4 (TotalFix) blocks this attack.
+
+# --- TotalFixAlice ---
+21:15:12.101 [Alice] exchanging CA-signed certificates with Bob...
+21:15:12.103 [Alice] sent our CA-signed certificate for "Alice"
+21:15:12.347 [Alice] *** CERT CHECK FAILED *** peer's certificate for "Bob" does not verify against the CA
+21:15:12.347 [Alice] aborting - refusing to continue without a certificate we can verify
+\end{lstlisting}
+
+\section{Security Analysis and Takeaway}
+\begin{itemize}
+    \item \textbf{End-to-End Authentication Achieved:} Because every public key is verified against \texttt{ca\_public.key} before \texttt{SESSKEY:} is generated, \texttt{KexTrudy} can no longer impersonate Bob or Alice. When \texttt{KexTrudy} is removed from the path, both certificates verify and \texttt{"Transfer \$100 to Bob"} is delivered confidentially and intact.
+    \item \textbf{Silent Compromise $\rightarrow$ Loud Denial of Service:} If Trudy remains on the network path, she can still cause repeated \texttt{*** CERT CHECK FAILED ***} aborts (a visible Denial of Service), but she can no longer silently eavesdrop on or tamper with chat messages.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Security Properties Achieved in Act 3 (\texttt{TotalFixPeer} + \texttt{CertAuthority})}
+\label{tab:act3-eval}
+\begin{tabular}{@{}lcp{9.5cm}@{}}
+\toprule
+\textbf{Property} & \textbf{Achieved?} & \textbf{Reason} \\
+\midrule
+Confidentiality & \textbf{Yes} & $K_S$ is encrypted only under a CA-verified public key; Trudy never learns $K_S$. \\
+Integrity & \textbf{Yes} & Every message is protected by \texttt{Encrypt-then-MAC} (HMAC-SHA256). \\
+Authentication & \textbf{Yes} & \texttt{Cert.verify(caPublicKey)} validates identity-to-key bindings before key transport. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}
