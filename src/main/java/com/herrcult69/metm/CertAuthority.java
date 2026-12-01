@@ -18,7 +18,7 @@ import java.security.PublicKey;
 import java.util.Base64;
 
 /**
- * Stage 4 (TotalFix): an online Certificate Authority. Unlike a real CA it uses the project's
+ * Act 3 (TotalFix): an online Certificate Authority. Unlike a real CA it uses the project's
  * minimal {@code name:pubkey:sig} certificate format, but it behaves like one in the ways that
  * matter: its signing key is <em>persistent</em> (generated once, kept in its own
  * {@code certs/ca_private.key}, reused on every later run) and it <em>never sees a peer's private

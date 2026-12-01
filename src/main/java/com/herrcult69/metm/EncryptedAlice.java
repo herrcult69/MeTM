@@ -5,9 +5,9 @@ import java.net.ConnectException;
 import java.net.Socket;
 
 /**
- * Step 3's fix, Alice's side: identical dialing behaviour to {@link BareboneAlice}, but chats
+ * Act 1's fix, Alice's side: identical dialing behaviour to {@link BareboneAlice}, but chats
  * over {@link EncryptedPeer} instead of {@link BarebonePeer} - every line is now AES+HMAC
- * protected. See IMPLEMENTATION.md, "Step 3: the fix".
+ * protected. See docs/ARCHITECTURE.md.
  *
  * EncryptedAlice and EncryptedBob MUST be started with the same passphrase (args[2] / args[1]
  * respectively) or neither side will be able to decrypt/authenticate the other's messages -

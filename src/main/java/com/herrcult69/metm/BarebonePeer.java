@@ -9,7 +9,7 @@ import java.net.Socket;
 /**
  * Full-duplex line chat over one socket. No identity handshake, no IP check --
  * Alice always dials Bob's real IP and Bob accepts whoever connects. That
- * bare trust is exactly what Trudy's MITM attack exploits (see IMPLEMENTATION.md).
+ * bare trust is exactly what Trudy's MITM attack exploits (see docs/ARCHITECTURE.md).
  *
  * Exit codes (read by run-alice.ps1 / run-bob.ps1):
  *   0 = clean close (EOF END) - do not reconnect

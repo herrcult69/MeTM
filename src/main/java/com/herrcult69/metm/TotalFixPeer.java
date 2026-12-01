@@ -20,9 +20,9 @@ import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Stage 4 (TotalFix): Stage 3's RSA key exchange (see {@link KexPeer}), but each side now
+ * Act 3 (TotalFix): Act 2's RSA key exchange (see {@link KexPeer}), but each side now
  * exchanges a CA-signed {@link Cert} instead of a bare public key, and verifies it against a
- * pre-trusted CA public key before using it for anything. See DESIGN.md, "Stage 4 - TotalFix".
+ * pre-trusted CA public key before using it for anything. See docs/ARCHITECTURE.md.
  *
  * Wire protocol:
  *   1. initiator -> responder : "CERT:" + initiator's serialized Cert
@@ -33,10 +33,10 @@ import javax.crypto.spec.SecretKeySpec;
  *   3. initiator generates a random 32-byte session key K_S, then
  *      initiator -> responder : "SESSKEY:" + Base64(RSA-OAEP-SHA256(responder's VERIFIED public key, K_S))
  *   4. responder RSA-decrypts with its own private key (loaded from its own cert's matching
- *      key file, not generated fresh - unlike Stage 3, this identity has to be the one the CA
+ *      key file, not generated fresh - unlike Act 2, this identity has to be the one the CA
  *      actually signed) to recover K_S.
  *
- * {@link KexTrudy}'s Stage 3 attack - substitute her own public key on both legs - no longer
+ * {@link KexTrudy}'s Act 2 attack - substitute her own public key on both legs - no longer
  * works here: whichever side she sends a certificate to will either reject a forged/self-signed
  * one outright, or (if she forwards a real cert unmodified) can no longer be impersonated,
  * because she has no private key matching a certificate the CA actually signed.

@@ -18,9 +18,9 @@ import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Step 3's fix: the same full-duplex line chat as {@link BarebonePeer}, but every chat line is
+ * Act 1's fix: the same full-duplex line chat as {@link BarebonePeer}, but every chat line is
  * now AES-256-CBC encrypted, then HMAC-SHA256 authenticated (encrypt-then-MAC), before it ever
- * touches the socket. See IMPLEMENTATION.md, "Step 3: the fix", for the full design and why
+ * touches the socket. See docs/ARCHITECTURE.md for the full design and why
  * it is deliberately AES + HMAC as two separate primitives (matching lecture slide 8.3.2's
  * MAC = H(m + s)) rather than a single combined AEAD mode like AES-GCM.
  *
@@ -40,7 +40,7 @@ final class EncryptedPeer {
 
     // DEMO ONLY: a real deployment would never ship a hardcoded shared secret. This stands
     // in for "Alice and Bob already exchanged a secret safely, out of band" - the thing
-    // Step 3 deliberately does NOT solve. Override it via the passphrase argument on
+    // Act 1 deliberately does NOT solve. Override it via the passphrase argument on
     // EncryptedAlice / EncryptedBob for anything beyond the default demo run.
     static final String DEMO_DEFAULT_PASSPHRASE = "correct horse battery staple";
 

@@ -25,9 +25,9 @@ import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Stage 3 (Kex): an honest RSA key exchange in front of Stage 2's AES+HMAC chat (see
+ * Act 2 (Kex): an honest RSA key exchange in front of Act 1's AES+HMAC chat (see
  * {@link EncryptedPeer}), replacing the hardcoded shared passphrase with an actual
- * over-the-wire key agreement. See DESIGN.md, "Stage 3 - Kex".
+ * over-the-wire key agreement. See docs/ARCHITECTURE.md.
  *
  * Wire protocol, run once before the chat phase begins:
  *   1. initiator -> responder : "PUBKEY:" + Base64(initiator's RSA public key, X.509)
@@ -38,7 +38,7 @@ import javax.crypto.spec.SecretKeySpec;
  *
  * There is deliberately no identity check anywhere in this exchange - whichever public key
  * shows up on the wire is trusted on sight. That gap is exactly what {@link KexTrudy} exploits,
- * and exactly what Stage 4 (TotalFix) closes by requiring a CA-signed certificate instead of a
+ * and exactly what Act 3 (TotalFix) closes by requiring a CA-signed certificate instead of a
  * bare public key.
  *
  * Once K_S is agreed, both sides derive AES+HMAC keys from it and the rest of the chat is byte-
@@ -164,8 +164,8 @@ final class KexPeer {
     /**
      * Continues the responder handshake from the point where the peer's PUBKEY line has
      * already been consumed by the caller. Package-visible specifically so {@link KexTrudy}
-     * can peek at the first handshake line herself (to tell a Stage 3 (Kex) peer apart from a
-     * Stage 4 (TotalFix) peer sending a "CERT:" line instead) before delegating the rest of
+     * can peek at the first handshake line herself (to tell an Act 2 (Kex) peer apart from a
+     * Act 3 (TotalFix) peer sending a "CERT:" line instead) before delegating the rest of
      * the handshake here.
      */
     static byte[] responderHandshakeAfterPubkey(String tag, BufferedReader in, PrintWriter out) throws IOException {
@@ -196,7 +196,7 @@ final class KexPeer {
     }
 
     /** Package-visible so {@link KexTrudy} can parse a PUBKEY line she peeked at herself,
-     *  before deciding whether the peer is speaking Stage 3 (Kex) or Stage 4 (TotalFix). */
+     *  before deciding whether the peer is speaking Act 2 (Kex) or Act 3 (TotalFix). */
     static PublicKey parsePubkeyLine(String line) throws IOException {
         byte[] encoded = Base64.getDecoder().decode(line.substring("PUBKEY:".length()));
         try {

@@ -14,11 +14,11 @@ import java.security.spec.X509EncodedKeySpec;
 import java.util.Base64;
 
 /**
- * Stage 4 (TotalFix): a name bound to an RSA public key, signed by {@link CertAuthority}.
+ * Act 3 (TotalFix): a name bound to an RSA public key, signed by {@link CertAuthority}.
  * Binds {@code name -> pubkey} the way a real X.509 certificate does, just with a minimal
  * custom wire format instead of ASN.1, since the point here is the signature-verification
- * concept (lecture slide 8.3.3 / 8.5.1), not interoperability with a real PKI stack. See
- * DESIGN.md, "Stage 4 - TotalFix".
+ * concept (lecture slide 8.3.3 / 8.5.1), not interoperability with a real PKI stack.
+ * See docs/ARCHITECTURE.md.
  *
  * Wire form (one line, used after a "CERT:" prefix): {@code name:base64(pubkey):base64(signature)}.
  * The signature covers {@code name + ":" + base64(pubkey)} - see {@link #signedData()}.

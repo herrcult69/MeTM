@@ -16,7 +16,7 @@ import java.util.Base64;
 import java.util.Locale;
 
 /**
- * Stage 4 (TotalFix): the enrollment client each party runs on its own machine. It generates its
+ * Act 3 (TotalFix): the enrollment client each party runs on its own machine. It generates its
  * own RSA-2048 key pair locally — the private key is written to {@code certDir} and never leaves —
  * submits a CSR (public key + name) to the {@link CertAuthority} server, and stores the returned
  * certificate plus the CA public key. The filenames it writes ({@code <name>.cert},
