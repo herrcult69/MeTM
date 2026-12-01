@@ -23,15 +23,12 @@ docs/
   story/love-story.md                - non-technical narrative walkthrough
   acts/00-baseline.html .. 03-act3-ca.html  - one page per stage: attack, fix, lesson
   presentation-guide.html            - team roles, running order, Q&A bank
-  archive/                           - superseded docs, kept for history (DESIGN.md,
-                                        implementation-plan.md, IMPLEMENTATION.md, the
-                                        original project-plan PDF)
+  superpowers/specs/, plans/         - current design specs and implementation plans
 ```
 
 Classes are named `<Stage><Role>` (`EncryptedAlice`, not `Alice_fix`) so that, sorted
 alphabetically, every class belonging to one stage sits together and the stages themselves sort
-in ladder order. See `docs/archive/DESIGN.md` ("Why these names") for the full rationale if
-you're ever tempted to rename something.
+in ladder order. See `docs/ARCHITECTURE.md` for the stage ladder before renaming anything.
 
 ## Building
 
@@ -67,11 +64,10 @@ committed (it holds private keys).
 - New classes go under `src/main/java/com/herrcult69/metm/`; tests under `src/test/java/...`.
 - Never commit `target/` or `certs/` (already in `.gitignore`).
 - Follow the existing `<Stage><Role>` naming convention for any new stage or role; don't
-  introduce a different naming scheme without updating `docs/ARCHITECTURE.md` and
-  `docs/archive/DESIGN.md`'s rationale section to match.
-- `docs/archive/` holds superseded planning docs kept for history — treat them as read-only
-  background, not a thing to keep in sync. `docs/ARCHITECTURE.md` is the current source of truth
-  for anyone reading the project.
+  introduce a different naming scheme without updating `docs/ARCHITECTURE.md` to match.
+- `docs/ARCHITECTURE.md` is the current source of truth for anyone reading the project; the old
+  planning docs (DESIGN.md, IMPLEMENTATION.md, implementation-plan.md) are gone from the tree and
+  live only in git history.
 - A repo-specific `CLAUDE.md` exists for Claude Code sessions (build environment notes specific
   to this project's Windows/WSL setup) but is `.gitignore`d and not checked in — this file
   (`AGENTS.md`) is the one every agent and contributor sees.

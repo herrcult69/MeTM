@@ -153,6 +153,6 @@ launch order **Bob, then Trudy, then Alice** (wrong order hangs the connection).
 
 ## 8. Where things used to live
 
-`DESIGN.md`, `implementation-plan.md`, and `IMPLEMENTATION.md` are archived under
-`docs/archive/` — this file supersedes them for anyone reading the project, but nothing was
-deleted; they're the working history these docs were written from.
+The early planning docs (`DESIGN.md`, `implementation-plan.md`, `IMPLEMENTATION.md`) have been
+removed from the working tree; they survive in git history. This file supersedes them, and the
+current design decisions live under `docs/superpowers/specs/`.

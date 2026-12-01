@@ -3,8 +3,8 @@
 ## The assignment
 
 **Topic 14 — Man-in-the-Middle Attack Simulation.** Group of four, graded on a presentation plus
-an oral defense, due **27/11/2026**. The brief (from `docs/archive/implementation-plan.md`'s
-citations) asks for three things, each needing its own proof:
+an oral defense, due **27/11/2026**. The brief (as cited in the team's original
+implementation plan, since removed from the repo) asks for three things, each needing its own proof:
 
 1. Build a real client/server chat protocol (brief p.5)
 2. Demonstrate an actual MITM attack on it (brief pp.5–6)
@@ -48,5 +48,5 @@ literally what the rubric is checking for (protocol → attack → CA fix).
   router in mind) — decide as a team whether this is in scope given the timeline, since Acts 1–3
   all run locally regardless and only Act 0 needs the real network.
 - Verify the paraphrased rows against the actual brief PDF once someone has it open — the
-  wording in this file is reconstructed from citations in `implementation-plan.md`, not quoted
-  from the brief directly.
+  wording in this file is reconstructed from citations in the original implementation plan, not
+  quoted from the brief directly.
