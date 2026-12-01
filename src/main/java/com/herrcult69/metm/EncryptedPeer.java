@@ -59,7 +59,7 @@ final class EncryptedPeer {
         SecretKeySpec encKey = deriveKey("ENC:" + passphrase);
         SecretKeySpec macKey = deriveKey("MAC:" + passphrase);
 
-        try (socket;
+        try (Socket s = socket;
              BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
              PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
              BufferedReader keyboard = new BufferedReader(new InputStreamReader(System.in))) {

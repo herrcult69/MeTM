@@ -23,7 +23,7 @@ final class BarebonePeer {
 
     /** @param peerName the role this side is always talking to ("Bob" or "Alice") */
     static void chat(String tag, Socket socket, String peerName) throws IOException {
-        try (socket;
+        try (Socket s = socket;
              BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
              PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
              BufferedReader keyboard = new BufferedReader(new InputStreamReader(System.in))) {

@@ -74,7 +74,7 @@ final class TotalFixPeer {
      */
     static void chat(String tag, Socket socket, String peerName, boolean initiator,
             Cert ownCert, PrivateKey ownPrivateKey, PublicKey caPublicKey) throws IOException {
-        try (socket;
+        try (Socket s = socket;
              BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
              PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
              BufferedReader keyboard = new BufferedReader(new InputStreamReader(System.in))) {
