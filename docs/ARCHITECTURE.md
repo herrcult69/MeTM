@@ -35,7 +35,7 @@ Everything lives in `com.herrcult69.metm` (`src/main/java/com/herrcult69/metm/`)
 | `EncryptedAlice` / `EncryptedBob` | Launchers for `EncryptedPeer`. |
 | `KexPeer` | Act 2 chat loop: RSA-2048 key exchange (no identity check) in front of the same AES+HMAC chat as `EncryptedPeer`. |
 | `KexAlice` / `KexBob` | Launchers for `KexPeer` (initiator / responder). |
-| `KexTrudy` | Active MitM: substitutes her own RSA key on both legs during the Act 2 handshake, ending up with two independent session keys. Also the attacker used against Act 3 — detects a `CERT:` line, forges a certificate, and demonstrates the forgery being rejected. |
+| `KexTrudy` | Active MitM: substitutes her own RSA key on both legs during the Act 2 handshake, ending up with two independent session keys. Also the attacker used against Act 3 — detects a `CERT:` line, forges a certificate, and demonstrates the forgery being rejected. Deliberately has no `/bitflip` or `/replay`: once she holds both session keys she can read and rewrite anything, so those would show nothing new. |
 | `Cert` | Signed name-to-public-key binding: sign, verify, forge, serialize/parse, load from file. |
 | `CertAuthority` | Enrollment server (port 7001): persistent CA key pair, signs CSRs, never sees a peer's private key. |
 | `Enroll` | Enrollment client: generates the party's own key pair locally, submits a CSR, stores the cert + CA public key. |
