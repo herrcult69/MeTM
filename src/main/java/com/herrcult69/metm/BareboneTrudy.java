@@ -23,13 +23,13 @@ public class BareboneTrudy {
     // same unmodified class against EncryptedAlice/EncryptedBob instead: the replayed line is
     // still valid ciphertext+HMAC (Trudy never touched it), so it decrypts and displays again
     // with no "*** TAMPER DETECTED ***" - proving AES+HMAC alone doesn't stop a replay, because
-    // there's no sequence number in the authenticated payload (see implementation-plan.md Step 2).
+    // there's no sequence number in the authenticated payload (see docs/ARCHITECTURE.md, Act 1).
     private static volatile String lastAliceToBob = null;
     private static volatile String lastBobToAlice = null;
 
     public static void main(String[] args) throws IOException {
         int listenPort = args.length > 0 ? Integer.parseInt(args[0]) : 6000;   // iptables REDIRECTs here
-        String bobHost = args.length > 1 ? args[1] : "192.168.0.152";          // real Bob
+        String bobHost = args.length > 1 ? args[1] : DemoConfig.bobHost();      // real Bob
         int bobPort    = args.length > 2 ? Integer.parseInt(args[2]) : 9000;
 
         try (ServerSocket server = new ServerSocket(listenPort)) {
@@ -113,7 +113,7 @@ public class BareboneTrudy {
                 // unmodified between them) the line is Base64 ciphertext+HMAC: flipping any
                 // bit changes the decoded bytes, the HMAC check on the far side fails, and
                 // the receiver logs "*** TAMPER DETECTED ***" and drops the line instead of
-                // displaying it - proof the MAC is doing its job (implementation-plan.md Step 1).
+                // displaying it - proof the MAC is doing its job (Act 1).
                 if (bitflipNext && !out.isEmpty()) {
                     char[] chars = out.toCharArray();
                     chars[0] = (char) (chars[0] ^ 1);
@@ -181,7 +181,7 @@ public class BareboneTrudy {
                 // Expected outcome: re-sends whatever Trudy last relayed in each direction.
                 // Against EncryptedAlice/EncryptedBob this is NOT caught - the HMAC was valid
                 // the first time and still is, so the same plaintext is displayed a second
-                // time with no tamper warning. That's the vulnerability Step 2 demonstrates:
+                // time with no tamper warning. That's the vulnerability Act 1's replay demonstrates:
                 // AES+HMAC authenticates a message's content, not its freshness.
                 if (lastAliceToBob != null) {
                     synchronized (toBob) { toBob.println(lastAliceToBob); }

@@ -8,16 +8,16 @@ import java.security.PrivateKey;
 import java.security.PublicKey;
 
 /**
- * Stage 4 (TotalFix), Alice's side: dials Bob as before, but chats over {@link TotalFixPeer} as
+ * Act 3 (TotalFix), Alice's side: dials Bob as before, but chats over {@link TotalFixPeer} as
  * the initiator, presenting a CA-signed certificate instead of a bare public key. Loads her own
  * certificate, private key, and the CA's public key from {@code certs/} (generate these first
- * with {@link CertAuthority}). See DESIGN.md, "Stage 4 - TotalFix".
+ * with {@link CertAuthority}). See docs/ARCHITECTURE.md.
  */
 public class TotalFixAlice {
     private static final String TAG = "Alice";
 
     public static void main(String[] args) throws IOException {
-        String host = args.length > 0 ? args[0] : "192.168.0.152";  // Bob's REAL ip - never Trudy's
+        String host = args.length > 0 ? args[0] : DemoConfig.bobHost();  // Bob's REAL ip - never Trudy's
         int port    = args.length > 1 ? Integer.parseInt(args[1]) : 9000;
         Path certDir = Path.of(args.length > 2 ? args[2] : "certs");
 

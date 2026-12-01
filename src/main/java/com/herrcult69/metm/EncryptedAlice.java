@@ -5,9 +5,9 @@ import java.net.ConnectException;
 import java.net.Socket;
 
 /**
- * Step 3's fix, Alice's side: identical dialing behaviour to {@link BareboneAlice}, but chats
+ * Act 1's fix, Alice's side: identical dialing behaviour to {@link BareboneAlice}, but chats
  * over {@link EncryptedPeer} instead of {@link BarebonePeer} - every line is now AES+HMAC
- * protected. See IMPLEMENTATION.md, "Step 3: the fix".
+ * protected. See docs/ARCHITECTURE.md.
  *
  * EncryptedAlice and EncryptedBob MUST be started with the same passphrase (args[2] / args[1]
  * respectively) or neither side will be able to decrypt/authenticate the other's messages -
@@ -18,7 +18,7 @@ public class EncryptedAlice {
     private static final String TAG = "Alice";
 
     public static void main(String[] args) throws IOException {
-        String host = args.length > 0 ? args[0] : "192.168.0.152";  // Bob's REAL ip - never Trudy's
+        String host = args.length > 0 ? args[0] : DemoConfig.bobHost();  // Bob's REAL ip - never Trudy's
         int port    = args.length > 1 ? Integer.parseInt(args[1]) : 9000;
         String passphrase = args.length > 2 ? args[2] : EncryptedPeer.DEMO_DEFAULT_PASSPHRASE;
 

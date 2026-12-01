@@ -11,6 +11,7 @@ import java.security.MessageDigest;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.SecureRandom;
+import java.security.Signature;
 import java.util.Arrays;
 import java.util.Base64;
 
@@ -20,23 +21,31 @@ import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Stage 4 (TotalFix): Stage 3's RSA key exchange (see {@link KexPeer}), but each side now
+ * Act 3 (TotalFix): Act 2's RSA key exchange (see {@link KexPeer}), but each side now
  * exchanges a CA-signed {@link Cert} instead of a bare public key, and verifies it against a
- * pre-trusted CA public key before using it for anything. See DESIGN.md, "Stage 4 - TotalFix".
+ * pre-trusted CA public key before using it for anything. See docs/ARCHITECTURE.md.
  *
  * Wire protocol:
  *   1. initiator -> responder : "CERT:" + initiator's serialized Cert
  *   2. responder -> initiator : "CERT:" + responder's serialized Cert
- *      (both sides verify the peer's Cert against the CA public key the instant they receive
- *      it; an invalid signature aborts the connection immediately - see {@link
+ *      (both sides verify the peer's Cert - CA signature and expected name - the instant they
+ *      receive it; a failure aborts the connection immediately - see {@link
  *      CertVerificationException})
- *   3. initiator generates a random 32-byte session key K_S, then
- *      initiator -> responder : "SESSKEY:" + Base64(RSA-OAEP-SHA256(responder's VERIFIED public key, K_S))
- *   4. responder RSA-decrypts with its own private key (loaded from its own cert's matching
- *      key file, not generated fresh - unlike Stage 3, this identity has to be the one the CA
- *      actually signed) to recover K_S.
+ *   3. responder -> initiator : "NONCE:" + Base64(32 fresh random bytes N)
+ *   4. initiator generates a random 32-byte session key K_S, then
+ *      initiator -> responder : "SESSKEY:" + Base64(E), E = RSA-OAEP-SHA256(responder's VERIFIED public key, K_S)
+ *   5. initiator -> responder : "PROOF:" + Base64(SHA256withRSA(initiator's private key, N || E))
+ *   6. responder checks PROOF against the public key in the initiator's verified Cert, then
+ *      RSA-decrypts E with its own private key to recover K_S.
  *
- * {@link KexTrudy}'s Stage 3 attack - substitute her own public key on both legs - no longer
+ * Steps 3 and 5 make authentication mutual. A certificate is public, so presenting one proves
+ * nothing by itself: the initiator must also sign the responder's fresh nonce with the private
+ * key matching its cert. Without them, anyone could send Alice's real cert plus a session key
+ * of their own and be accepted by Bob as "Alice", or replay a recorded handshake. The
+ * initiator needs no such step from the responder: K_S is encrypted to the responder's
+ * verified key, so only the real responder can ever use it.
+ *
+ * {@link KexTrudy}'s Act 2 attack - substitute her own public key on both legs - no longer
  * works here: whichever side she sends a certificate to will either reject a forged/self-signed
  * one outright, or (if she forwards a real cert unmodified) can no longer be impersonated,
  * because she has no private key matching a certificate the CA actually signed.
@@ -46,6 +55,8 @@ final class TotalFixPeer {
 
     private static final String RSA_TRANSFORM = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding";
     private static final int SESSION_KEY_LEN = 32; // AES-256 session key, fresh per connection
+    private static final int NONCE_LEN = 32;       // responder's per-handshake challenge
+    private static final String SIG_ALGO = "SHA256withRSA";
 
     private static final String AES_ALGO = "AES/CBC/PKCS5Padding";
     private static final int IV_LEN = 16;      // AES block size
@@ -72,8 +83,8 @@ final class TotalFixPeer {
             byte[] sessionKey;
             try {
                 sessionKey = initiator
-                        ? initiatorHandshake(tag, in, out, ownCert, ownPrivateKey, caPublicKey)
-                        : responderHandshake(tag, in, out, ownCert, ownPrivateKey, caPublicKey);
+                        ? initiatorHandshake(tag, in, out, peerName, ownCert, ownPrivateKey, caPublicKey)
+                        : responderHandshake(tag, in, out, peerName, ownCert, ownPrivateKey, caPublicKey);
             } catch (CertVerificationException e) {
                 Log.error(tag, "*** CERT CHECK FAILED *** " + e.getMessage());
                 Log.error(tag, "aborting - refusing to continue without a certificate we can verify");
@@ -148,45 +159,61 @@ final class TotalFixPeer {
 
     // --- certificate-verified key exchange -------------------------------------------------
 
-    /** Alice's side: send our cert first, then read+verify the peer's, then send the session key. */
+    /** Alice's side: send our cert, read+verify the peer's, read its nonce, then send the session
+     *  key plus a signature over (nonce || encrypted session key) proving we hold our private key. */
     static byte[] initiatorHandshake(String tag, BufferedReader in, PrintWriter out,
-            Cert ownCert, PrivateKey ownPrivateKey, PublicKey caPublicKey) throws IOException {
+            String expectedPeerName, Cert ownCert, PrivateKey ownPrivateKey, PublicKey caPublicKey)
+            throws IOException {
         out.println("CERT:" + ownCert.serialize());
         Log.info(tag, "sent our CA-signed certificate for \"" + ownCert.name + "\"");
 
         Cert peerCert = readCertLine(in);
-        if (!peerCert.verify(caPublicKey)) {
-            throw new CertVerificationException(
-                    "peer's certificate for \"" + peerCert.name + "\" does not verify against the CA");
+        String certError = Cert.validationError(peerCert, expectedPeerName, caPublicKey);
+        if (certError != null) {
+            throw new CertVerificationException("peer's " + certError);
         }
         Log.info(tag, "verified peer's CA-signed certificate for \"" + peerCert.name + "\"");
         PublicKey peerPublicKey = peerCert.publicKey();
+        byte[] nonce = readBase64Line(in, "NONCE:");
 
         byte[] sessionKey = new byte[SESSION_KEY_LEN];
         new SecureRandom().nextBytes(sessionKey);
-        out.println("SESSKEY:" + Base64.getEncoder().encodeToString(rsaEncrypt(peerPublicKey, sessionKey)));
+        byte[] encryptedSessionKey = rsaEncrypt(peerPublicKey, sessionKey);
+        out.println("SESSKEY:" + Base64.getEncoder().encodeToString(encryptedSessionKey));
         Log.info(tag, "generated a session key and sent it RSA-encrypted under the peer's verified public key");
+        out.println("PROOF:" + Base64.getEncoder().encodeToString(
+                sign(ownPrivateKey, concat(nonce, encryptedSessionKey))));
+        Log.info(tag, "signed the peer's nonce with our private key to prove we are \"" + ownCert.name + "\"");
         return sessionKey;
     }
 
-    /** Bob's side: read+verify the peer's cert first, then send ours, then read the session key. */
+    /** Bob's side: read+verify the peer's cert, send ours and a fresh nonce, then accept the
+     *  session key only if the peer signed (nonce || encrypted session key) with the private key
+     *  matching its certificate. */
     static byte[] responderHandshake(String tag, BufferedReader in, PrintWriter out,
-            Cert ownCert, PrivateKey ownPrivateKey, PublicKey caPublicKey) throws IOException {
+            String expectedPeerName, Cert ownCert, PrivateKey ownPrivateKey, PublicKey caPublicKey)
+            throws IOException {
         Cert peerCert = readCertLine(in);
-        if (!peerCert.verify(caPublicKey)) {
-            throw new CertVerificationException(
-                    "peer's certificate for \"" + peerCert.name + "\" does not verify against the CA");
+        String certError = Cert.validationError(peerCert, expectedPeerName, caPublicKey);
+        if (certError != null) {
+            throw new CertVerificationException("peer's " + certError);
         }
         Log.info(tag, "verified peer's CA-signed certificate for \"" + peerCert.name + "\"");
 
         out.println("CERT:" + ownCert.serialize());
         Log.info(tag, "sent our CA-signed certificate for \"" + ownCert.name + "\"");
 
-        String sessKeyLine = in.readLine();
-        if (sessKeyLine == null || !sessKeyLine.startsWith("SESSKEY:")) {
-            throw new IOException("expected SESSKEY line during key exchange, got: " + sessKeyLine);
+        byte[] nonce = new byte[NONCE_LEN];
+        new SecureRandom().nextBytes(nonce);
+        out.println("NONCE:" + Base64.getEncoder().encodeToString(nonce));
+
+        byte[] encryptedSessionKey = readBase64Line(in, "SESSKEY:");
+        byte[] proof = readBase64Line(in, "PROOF:");
+        if (!verify(peerCert.publicKey(), concat(nonce, encryptedSessionKey), proof)) {
+            throw new CertVerificationException("peer presented the certificate for \"" + peerCert.name
+                    + "\" but could not prove it holds the matching private key");
         }
-        byte[] encryptedSessionKey = Base64.getDecoder().decode(sessKeyLine.substring("SESSKEY:".length()));
+        Log.info(tag, "peer proved it holds the private key for \"" + peerCert.name + "\"");
         byte[] sessionKey = rsaDecrypt(ownPrivateKey, encryptedSessionKey);
         Log.info(tag, "decrypted the session key using our private key");
         return sessionKey;
@@ -201,6 +228,46 @@ final class TotalFixPeer {
             return Cert.parse(line.substring("CERT:".length()));
         } catch (IllegalArgumentException e) {
             throw new IOException("malformed certificate line", e);
+        }
+    }
+
+    /** Reads one "PREFIX:base64" handshake line; a missing, mislabelled or undecodable line is an
+     *  IOException, so a truncated or garbled handshake aborts cleanly. */
+    private static byte[] readBase64Line(BufferedReader in, String prefix) throws IOException {
+        String line = in.readLine();
+        if (line == null || !line.startsWith(prefix)) {
+            throw new IOException("expected " + prefix + " line during key exchange, got: " + line);
+        }
+        try {
+            return Base64.getDecoder().decode(line.substring(prefix.length()));
+        } catch (IllegalArgumentException e) {
+            throw new IOException("malformed " + prefix + " line", e);
+        }
+    }
+
+    // The proof signs nonce || encryptedSessionKey as one blob with no length delimiter. That is
+    // unambiguous only because both parts are fixed-length (NONCE_LEN bytes and one RSA-2048 block
+    // = 256 bytes); if the key size or NONCE_LEN ever changes, add a length prefix so the two
+    // fields can't be re-split differently.
+    private static byte[] sign(PrivateKey key, byte[] data) {
+        try {
+            Signature sig = Signature.getInstance(SIG_ALGO);
+            sig.initSign(key);
+            sig.update(data);
+            return sig.sign();
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("signing failed", e);
+        }
+    }
+
+    private static boolean verify(PublicKey key, byte[] data, byte[] signature) {
+        try {
+            Signature sig = Signature.getInstance(SIG_ALGO);
+            sig.initVerify(key);
+            sig.update(data);
+            return sig.verify(signature);
+        } catch (GeneralSecurityException e) {
+            return false; // a malformed signature is simply not a valid proof
         }
     }
 

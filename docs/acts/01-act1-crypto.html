@@ -88,156 +88,116 @@
 </nav>
 <main>
   <header class="hero">
-    <div class="eyebrow">Act 1 &middot; Stage 3 — Kex</div>
+    <div class="eyebrow">Act 1 &middot; Encrypted</div>
     <h1>The Lockbox</h1>
-    <p class="sub">Every message is sealed and stamped — and the key itself is agreed live,
-      over the same wire Trudy still sits on.</p>
+    <p class="sub">Every message is sealed and stamped — with a key Alice and Bob agreed on
+      before they ever touched the wire.</p>
   </header>
 
   <section>
     <h2><span class="num">1</span>What They Did</h2>
     <p>
-      <code>KexAlice</code>/<code>KexBob</code> chat over <code>KexPeer</code>: every line is
-      AES-256-CBC encrypted, then HMAC-SHA256 authenticated (encrypt-then-MAC) before it touches
-      the socket. The symmetric key behind both is agreed live, over the wire, through a
-      three-message RSA-2048 handshake run once per connection — no hardcoded passphrase, no
-      out-of-band secret passed under the table.
+      <code>EncryptedAlice</code>/<code>EncryptedBob</code> chat over <code>EncryptedPeer</code>:
+      every line is AES-256-CBC encrypted, then HMAC-SHA256 authenticated (encrypt-then-MAC)
+      before it touches the socket. Both keys come from one <strong>pre-shared passphrase</strong>
+      that Alice and Bob already hold identically, agreed <em>out of band</em> (in person, on
+      paper — anywhere but this wire). Both programs must be started with the same passphrase;
+      the demo default is <code>"correct horse battery staple"</code>.
     </p>
 
     <h3>The keys involved, and where each one comes from</h3>
-    <p>Four distinct keys are in play. It's worth being precise about each, because the whole
-      point of the next two acts is which of them an attacker can and can't get at.</p>
     <dl>
-      <dt>Alice's RSA-2048 key pair &amp; Bob's RSA-2048 key pair <span class="tag ok">generated fresh, every connection</span></dt>
-      <dd>Each side calls <code>KeyPairGenerator.getInstance("RSA")</code> with a 2048-bit key
-        size at the start of the handshake. A key pair is two mathematically linked keys: a
-        <em>public</em> key you can hand to anyone, and a <em>private</em> key you never share.
-        Anything encrypted with the public key can only be decrypted with the matching private
-        key. These pairs are thrown away when the connection ends — they exist only to carry out
-        this one handshake.</dd>
-      <dt>K_S — the session key <span class="tag ok">32 random bytes = an AES-256 key</span></dt>
-      <dd>The initiator (Alice) generates this with <code>new SecureRandom().nextBytes(new
-        byte[32])</code> — 32 bytes of cryptographically strong randomness. This is the actual
-        shared secret the two sides end up with; everything in the RSA handshake exists only to
-        get <em>this</em> value safely from Alice to Bob.</dd>
-      <dt>K_enc = SHA-256("ENC:" + K_S) — the AES encryption key</dt>
-      <dd>Derived by hashing the session key together with the label <code>"ENC:"</code>. Used to
+      <dt>s — the shared passphrase <span class="tag warn">agreed out of band</span></dt>
+      <dd>The one secret both sides start with. Nothing about it is ever sent over the network.
+        A real deployment would never hardcode it; the demo does, and says so in a
+        <code>DEMO ONLY</code> comment in <code>EncryptedPeer</code>.</dd>
+      <dt>K_enc = SHA-256("ENC:" + s) — the AES encryption key</dt>
+      <dd>Derived by hashing the passphrase together with the label <code>"ENC:"</code>. Used to
         encrypt and decrypt message bodies with AES-256-CBC.</dd>
-      <dt>K_mac = SHA-256("MAC:" + K_S) — the HMAC authentication key</dt>
+      <dt>K_mac = SHA-256("MAC:" + s) — the HMAC authentication key</dt>
       <dd>Derived the same way but with the label <code>"MAC:"</code>, so it comes out as a
-        completely different 32-byte value from K_enc even though both start from the same K_S.
+        completely different 32-byte value from K_enc even though both start from the same s.
         Used to compute and verify the HMAC-SHA256 tag that detects tampering. (<em>Why two
-        separate derived keys instead of reusing K_S for both? See the lesson in section 7.</em>)</dd>
+        separate derived keys? See section 7.</em>)</dd>
     </dl>
 
-    <h3>How they're exchanged — the three-line handshake</h3>
-    <p>Run once, before any chat happens. Lines on the wire look like this (Base64 truncated for
-      readability):</p>
-    <pre><code>Alice → Bob:   PUBKEY:MIIBIjANBgkqhkiG9w0BAQ...    (Alice's RSA public key)
-Bob   → Alice: PUBKEY:MIIBIjANBgkqhkiG9w0BAQ...    (Bob's RSA public key)
-Alice → Bob:   SESSKEY:fT9kR2pMxQ8vL1a...           (K_S, RSA-encrypted under Bob's public key)</code></pre>
-    <ol>
-      <li>Alice sends her public key. Bob sends his back. Nobody's private key ever leaves its
-        own machine.</li>
-      <li>Alice generates the random 32-byte K_S, then <strong>wraps</strong> it: she encrypts it
-        with Bob's public key using RSA-OAEP-SHA256 (<code>RSA/ECB/OAEPWithSHA-256AndMGF1Padding</code>).
-        Now the only person on earth who can unwrap it is whoever holds Bob's private key.</li>
-      <li>Bob receives the <code>SESSKEY:</code> line and decrypts it with his private key,
-        recovering the exact same 32 bytes Alice generated. Both sides now hold K_S; nobody who
-        only watched the wire does.</li>
-    </ol>
-
-    <h3>What each key is actually used for</h3>
+    <h3>What one line looks like on the wire</h3>
+    <pre><code>Base64( IV (16 bytes) || AES-256-CBC(K_enc, IV, plaintext) || HMAC-SHA256(K_mac, IV || ciphertext) )</code></pre>
     <p>
-      The RSA key pairs do <em>one job only</em>: safely transport K_S from Alice to Bob. They
-      are never used to encrypt a single chat message — RSA is slow and awkward for bulk data.
-      Once K_S is shared, both sides independently derive K_enc and K_mac from it (same inputs →
-      same outputs on both ends, no further communication needed), and the entire rest of the
-      conversation runs on fast symmetric crypto: <strong>K_enc encrypts the words, K_mac proves
-      they weren't altered.</strong>
+      Every line gets a fresh random IV. The receiver checks the HMAC <em>first</em> and only
+      decrypts if it matches: <strong>K_enc hides the words, K_mac proves they weren't
+      altered.</strong>
     </p>
   </section>
 
   <section>
     <h2><span class="num">2</span>The Vulnerability <span class="tag warn">conditional</span></h2>
     <p>
-      The handshake itself assumes no one is listening while it happens. Nothing in the protocol
-      says whose public key just arrived on the wire — it's trusted on sight, the instant it's
-      received.
+      The whole design rests on a secret it never explains how to share. Alice and Bob had to
+      agree on the passphrase somewhere other than this wire — and every new pair of people who
+      want to talk would need their own out-of-band meeting first. That doesn't scale to strangers,
+      and it's exactly the step a real protocol has to do <em>over</em> the network.
     </p>
   </section>
 
   <section>
     <h2><span class="num">3</span>The Principle Left Out</h2>
-    <p><strong>Authentication of identity.</strong> Confidentiality and integrity of the chat
-      itself are solid from this point forward — but nothing proves <em>whose</em> key the
-      session was just built on.</p>
+    <p><strong>Key distribution — and with it, authentication.</strong> Confidentiality and
+      integrity of the chat are solid, but only because the hard problem (getting a shared key
+      to the right person) was solved off-stage.</p>
   </section>
 
   <section>
     <h2><span class="num">4</span>How It Can Be Attacked</h2>
     <p>
-      Only if an attacker is already on the wire <em>before</em> the first <code>PUBKEY:</code>
-      line goes out. In this project's story, she already is — nothing evicted Trudy from the
-      link back in Act 0, and ARP spoofing doesn't stop just because the application layer
-      started encrypting.
+      Not on this wire, as long as the passphrase stays secret. Trudy is still there — nothing
+      evicted her from the link back in Act 0, and ARP spoofing doesn't stop just because the
+      application layer started encrypting — but every line she relays is ciphertext sealed under
+      keys she doesn't have. The attack surface moves to wherever the passphrase was agreed.
     </p>
   </section>
 
   <section>
     <h2><span class="num">5</span>The Attack, With a Small Example</h2>
     <p>
-      Nothing new happens on this page yet — run Act 1 against the unmodified passive relay
-      (<code>BareboneTrudy</code>, unchanged since Act 0) and the result looks like this. Trudy's
-      console shows only Base64 she can't do anything with:
+      Run Act 1 against the unmodified passive relay (<code>BareboneTrudy</code>, unchanged since
+      Act 0). Her console still logs every line it relays — but now each one is Base64 ciphertext
+      she can't read:
     </p>
-    <pre><code>Trudy: relayed 94 bytes (unreadable Base64)
-Trudy: relayed 112 bytes (unreadable Base64)</code></pre>
+    <pre><code>[Trudy] Alice-&gt;Bob: 3q2+7wAAAAD8kX1v...    (IV || ciphertext || tag, Base64)
+[Trudy] Bob-&gt;Alice: q9Lr0bQyZ2l4M0Nw...</code></pre>
     <p>
-      And if she tries to tamper with a line anyway, the receiver flags it instead of displaying
-      a corrupted message:
+      And if she tampers with a line anyway (<code>/bitflip</code> corrupts the next line she
+      relays), the receiver rejects it instead of displaying a corrupted message:
     </p>
-    <pre><code>*** TAMPER DETECTED *** rejected a line from Bob that failed authentication</code></pre>
+    <pre><code>[Trudy] Alice-&gt;Bob: BITFLIPPED first char before forwarding
+[Bob] *** TAMPER DETECTED *** rejected a line from Alice that failed authentication</code></pre>
     <p>
-      The fix works completely — against <em>this</em> attacker. The cliffhanger: Act 2 removes
-      the "no one's listening during the handshake" assumption and gives Trudy a reason to care
-      about those first three lines instead of ignoring them.
+      One thing still gets through: <code>/replay</code> re-sends a line Trudy already relayed,
+      and it is accepted, because the sealed payload carries no sequence number. Encryption and
+      a MAC don't stop a <em>genuine</em> old message from arriving twice.
     </p>
   </section>
 
   <section>
     <h2><span class="num">6</span>The Fix</h2>
     <p>
-      Flagged as the open question rather than closed here — see
-      <a href="02-act2-mitm.html">Act 2</a> for what happens when the attacker stops being passive
-      about the handshake.
+      The obvious next step is to stop passing the key under the table and agree on it live, over
+      the wire, with public-key crypto. <a href="02-act2-mitm.html">Act 2</a> does exactly that —
+      and shows what happens when the attacker stops being passive about the handshake.
     </p>
   </section>
 
   <section>
     <h2><span class="num">7</span>Knowledge You Need</h2>
 
-    <h3>Symmetric vs. asymmetric crypto, and why this protocol uses both</h3>
+    <h3>Symmetric crypto and the key-distribution problem</h3>
     <p>
       <strong>Symmetric</strong> encryption (AES here) uses one single key for both locking and
       unlocking. It's fast — fast enough to encrypt every chat line with no noticeable delay —
       but it has a chicken-and-egg problem: both parties need the same key before they can talk
-      securely, and getting that key to both of them is exactly the hard part.
-    </p>
-    <p>
-      <strong>Asymmetric</strong> encryption (RSA) uses a <em>pair</em> of keys. What the public
-      key locks, only the private key can unlock. You can shout your public key across a crowded
-      room — it's useless for decrypting anything. This solves the chicken-and-egg problem: Alice
-      can encrypt a secret <em>to</em> Bob's public key, and only Bob's private key can recover
-      it. But RSA is slow and can only encrypt small amounts of data.
-    </p>
-    <p>
-      So this protocol uses each for what it's good at — a pattern called <strong>hybrid
-      encryption</strong>, and it's exactly how HTTPS/TLS works too. RSA (asymmetric, slow, solves
-      key distribution) is used <em>once</em> to ferry the small 32-byte session key across. AES
-      (symmetric, fast) then does all the actual message encryption. You get the key-distribution
-      superpower of public-key crypto and the speed of symmetric crypto, without paying RSA's cost
-      on every line.
+      securely, and getting that key to both of them is exactly the hard part. Act 1 sidesteps
+      it with a pre-shared passphrase; Act 2 tries to solve it on the wire.
     </p>
 
     <h3>Why encryption alone doesn't stop tampering — and what a MAC adds</h3>
@@ -264,14 +224,15 @@ Trudy: relayed 112 bytes (unreadable Base64)</code></pre>
 
     <h3>Why K_enc and K_mac are derived separately</h3>
     <p>
-      Both are computed from the same session key K_S, but with different labels baked into the
-      hash: <code>SHA-256("ENC:" + K_S)</code> vs. <code>SHA-256("MAC:" + K_S)</code>. This is
+      Both are computed from the same passphrase s, but with different labels baked into the
+      hash: <code>SHA-256("ENC:" + s)</code> vs. <code>SHA-256("MAC:" + s)</code>. This is
       deliberate <strong>key separation</strong>. A core rule of cryptography is that a single key
       should do exactly one job. Reusing the same key bytes for two different primitives
       (encryption and authentication) can create subtle interactions that weaken both. Hashing
       with distinct labels is a cheap, standard way to turn one shared secret into any number of
       independent-looking keys — the two outputs are unrelated enough that knowing one tells you
-      nothing about the other.
+      nothing about the other. Act 2 reuses exactly this derivation, just with a session key in
+      place of the passphrase.
     </p>
 
     <h3>The IV, and why every line looks different</h3>
@@ -284,23 +245,12 @@ Trudy: relayed 112 bytes (unreadable Base64)</code></pre>
       stays secret. The IV isn't a secret (it's right there in the message); it just needs to be
       unpredictable and never reused with the same key.
     </p>
-
-    <h3>RSA-OAEP, in plain terms</h3>
-    <p>
-      <code>OAEP</code> (Optimal Asymmetric Encryption Padding) is the padding scheme wrapped
-      around the session key before RSA encrypts it. Raw "textbook" RSA is dangerously
-      predictable — the same input always yields the same output, and it's vulnerable to several
-      math-based attacks. OAEP mixes in randomness and structure so that (a) the same session key
-      encrypts to a different ciphertext every time, and (b) if an attacker tampers with the
-      ciphertext, decryption fails cleanly instead of silently producing a wrong-but-plausible
-      key. It's the difference between "RSA the math operation" and "RSA used safely."
-    </p>
   </section>
 
   <section>
     <h2><span class="num">8</span>The Lesson</h2>
-    <p class="lesson">"Encryption hides a message. A MAC protects it. Neither one proves who you
-      just agreed on a key with."</p>
+    <p class="lesson">"Encryption hides a message. A MAC protects it. Neither one tells you how
+      the key got there safely."</p>
   </section>
 </main>
 <nav class="actnav">

@@ -1,0 +1,24 @@
+# MeTM demo configuration — copy to demo.conf on each machine and edit for that machine.
+#   cp demo.conf.example demo.conf
+# demo.conf is gitignored (it holds each machine's own addresses). The wrappers
+# (alice.ps1 / bob / trudy / ca / enroll) read it; anything unset uses the default shown.
+# Keep quotes around PASSPHRASE — it contains spaces.
+
+# Bob's REAL address, as Alice and Trudy dial it. On the demo LAN this is Bob's
+# host-only IP; for single-machine rehearsal leave it at loopback.
+BOB_IP=127.0.0.1
+BOB_PORT=9000
+
+# Trudy's relay port. Internal to Trudy's machine (traffic reaches it via an
+# iptables REDIRECT); it never appears in Alice's command.
+TRUDY_PORT=6000
+
+# Certificate Authority (Act 3 enrollment). CA_HOST is whichever machine runs ./ca.
+CA_HOST=127.0.0.1
+CA_PORT=7001
+
+# Where enrolled identities and the CA public key live. Gitignored — holds private keys.
+CERT_DIR=certs
+
+# Act 1 pre-shared passphrase. Alice and Bob must use the identical value.
+PASSPHRASE="correct horse battery staple"

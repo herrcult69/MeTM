@@ -5,9 +5,9 @@ import java.net.ServerSocket;
 import java.net.Socket;
 
 /**
- * Step 3's fix, Bob's side: identical accept behaviour to {@link BareboneBob}, but chats over
+ * Act 1's fix, Bob's side: identical accept behaviour to {@link BareboneBob}, but chats over
  * {@link EncryptedPeer} instead of {@link BarebonePeer} - every line is now AES+HMAC protected.
- * See IMPLEMENTATION.md, "Step 3: the fix".
+ * See docs/ARCHITECTURE.md.
  *
  * Must be started with the same passphrase as EncryptedAlice (args[1]) or neither side can
  * decrypt/authenticate the other's messages.

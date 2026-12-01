@@ -92,7 +92,7 @@
 </nav>
 <main>
   <header class="hero">
-    <div class="eyebrow">Act 2 &middot; Stage 3 — Kex, under attack</div>
+    <div class="eyebrow">Act 2 &middot; Kex, under attack</div>
     <h1>Two Faces</h1>
     <p class="sub">The core demo: both sides see "secure channel." Both are talking to Trudy.</p>
   </header>
@@ -100,26 +100,64 @@
   <section>
     <h2><span class="num">1</span>What They Did</h2>
     <p>
-      Nothing — Alice and Bob run the exact same <code>KexAlice</code>/<code>KexBob</code> code
-      as Act 1, unmodified. What's different is who's listening: instead of a passive
+      They fixed Act 1's weak spot. <code>KexAlice</code>/<code>KexBob</code> chat over
+      <code>KexPeer</code>: the same AES-256-CBC + HMAC-SHA256 chat as Act 1, but the pre-shared
+      passphrase is gone. The symmetric key is now agreed live, over the wire, through a
+      three-message RSA-2048 handshake run once per connection — no out-of-band secret passed
+      under the table. And the attacker changed too: instead of a passive
       <code>BareboneTrudy</code> relay, they're now talking through <code>KexTrudy</code>, a
-      smarter attacker built specifically to exploit the handshake.
+      smarter attacker built specifically to exploit that handshake.
     </p>
+
+    <h3>The keys in an honest run, and where each one comes from</h3>
+    <dl>
+      <dt>Alice's RSA-2048 key pair &amp; Bob's RSA-2048 key pair <span class="tag ok">generated fresh, every connection</span></dt>
+      <dd>Each side calls <code>KeyPairGenerator.getInstance("RSA")</code> with a 2048-bit key
+        size at the start of the handshake. A key pair is two mathematically linked keys: a
+        <em>public</em> key you can hand to anyone, and a <em>private</em> key you never share.
+        Anything encrypted with the public key can only be decrypted with the matching private
+        key. These pairs are thrown away when the connection ends.</dd>
+      <dt>K_S — the session key <span class="tag ok">32 random bytes = an AES-256 key</span></dt>
+      <dd>The initiator (Alice) generates this with <code>new SecureRandom().nextBytes(new
+        byte[32])</code>. It takes the place of Act 1's passphrase; everything in the RSA
+        handshake exists only to get <em>this</em> value safely from Alice to Bob.</dd>
+      <dt>K_enc = SHA-256("ENC:" + K_S), K_mac = SHA-256("MAC:" + K_S)</dt>
+      <dd>Exactly Act 1's key separation, now applied to the session key instead of the
+        passphrase.</dd>
+    </dl>
+
+    <h3>The three-line handshake</h3>
+    <p>Run once, before any chat happens. Lines on the wire look like this (Base64 truncated for
+      readability):</p>
+    <pre><code>Alice → Bob:   PUBKEY:MIIBIjANBgkqhkiG9w0BAQ...    (Alice's RSA public key)
+Bob   → Alice: PUBKEY:MIIBIjANBgkqhkiG9w0BAQ...    (Bob's RSA public key)
+Alice → Bob:   SESSKEY:fT9kR2pMxQ8vL1a...           (K_S, RSA-encrypted under Bob's public key)</code></pre>
+    <ol>
+      <li>Alice sends her public key. Bob sends his back. Nobody's private key ever leaves its
+        own machine.</li>
+      <li>Alice generates the random 32-byte K_S, then <strong>wraps</strong> it: she encrypts it
+        with Bob's public key using RSA-OAEP-SHA256 (<code>RSA/ECB/OAEPWithSHA-256AndMGF1Padding</code>).
+        Only whoever holds Bob's private key can unwrap it.</li>
+      <li>Bob decrypts the <code>SESSKEY:</code> line with his private key and recovers the same
+        32 bytes. With nobody tampering, both sides now hold K_S and nobody who only watched the
+        wire does.</li>
+    </ol>
   </section>
 
   <section>
     <h2><span class="num">2</span>The Vulnerability <span class="tag bad">critical</span></h2>
     <p>
-      The exact gap named at the end of Act 1: an unauthenticated handshake. Nothing changed in
-      the code to cause this — the gap was always there, waiting for an attacker willing to do
-      more than just relay bytes.
+      An unauthenticated handshake. Nothing in the protocol says whose public key just arrived on
+      the wire — it's trusted on sight, the instant it's received. Against a passive relay that
+      would go unnoticed; it only takes an attacker willing to do more than relay bytes.
     </p>
   </section>
 
   <section>
     <h2><span class="num">3</span>The Principle Left Out</h2>
-    <p><strong>Authentication of identity</strong> — the same principle flagged in Act 1, now
-      actually exploited instead of left as a cliffhanger.</p>
+    <p><strong>Authentication of identity</strong> — moving key agreement onto the wire solved
+      Act 1's distribution problem but left nothing proving <em>whose</em> key the session is
+      built on.</p>
   </section>
 
   <section>
@@ -137,7 +175,7 @@
     <h2><span class="num">5</span>The Attack, With a Small Example</h2>
 
     <h3>The keys, after the dust settles</h3>
-    <p>Act 1 had the two honest parties end up sharing one session key. Here, Trudy quietly turns
+    <p>An honest run ends with the two parties sharing one session key. Here, Trudy quietly turns
       that one handshake into <strong>two</strong>, and ends up holding keys to both:</p>
     <dl>
       <dt>K_T (Trudy's own RSA key pair)</dt>
@@ -148,7 +186,7 @@
         <em>Trudy's</em> public key (thinking it was Bob's), so Trudy unwraps it with her own
         private key. Alice and Trudy now share K_S; Alice has no idea Bob isn't on the other end.</dd>
       <dt>K_S&prime; — the Trudy&harr;Bob session key</dt>
-      <dd>Trudy generates a <em>second</em>, fresh session key and runs Act 1's handshake with the
+      <dd>Trudy generates a <em>second</em>, fresh session key and runs the same handshake with the
         real Bob, playing the part of Alice. Bob and Trudy now share K_S&prime;.</dd>
     </dl>
     <p>
@@ -185,7 +223,7 @@ Alice ──SESSKEY(K_S enc under K_T+)──► Trudy
       under K_S, which Trudy has, so she decrypts and verifies it cleanly. She can read it, edit
       it, then re-encrypt and re-MAC it under K_S&prime; — the key she shares with Bob — and Bob's
       integrity check passes perfectly, because the message really <em>was</em> sealed with the
-      key he's expecting. <code>demo-act2.ps1</code> runs exactly this:
+      key he's expecting. an Act 2 run (<code>./bob act2</code>, <code>./trudy act2</code>, <code>.\alice.ps1 act2</code>) shows exactly this:
     </p>
     <pre><code>Alice types:    Transfer $100 to Bob
 Trudy's log:    EAVESDROPPED "Transfer $100 to Bob"     (decrypted under K_S)
@@ -209,6 +247,26 @@ Bob receives:   Transfer $9000 to Bob                   (HMAC verifies — looks
 
   <section>
     <h2><span class="num">7</span>Knowledge You Need</h2>
+
+    <h3>Hybrid encryption: why this protocol uses both RSA and AES</h3>
+    <p>
+      <strong>Asymmetric</strong> encryption (RSA) uses a <em>pair</em> of keys. What the public
+      key locks, only the private key can unlock, so you can shout your public key across a
+      crowded room. That solves Act 1's key-distribution problem: Alice can encrypt a secret
+      <em>to</em> Bob's public key, and only Bob can recover it. But RSA is slow and can only
+      encrypt small amounts of data. So the protocol uses RSA <em>once</em> to ferry the 32-byte
+      session key across, and AES does all the message encryption — <strong>hybrid
+      encryption</strong>, the same pattern HTTPS/TLS uses.
+    </p>
+
+    <h3>RSA-OAEP, in plain terms</h3>
+    <p>
+      <code>OAEP</code> (Optimal Asymmetric Encryption Padding) is the padding wrapped around the
+      session key before RSA encrypts it. Raw "textbook" RSA is dangerously predictable — the same
+      input always yields the same output. OAEP mixes in randomness and structure so that (a) the
+      same session key encrypts to a different ciphertext every time, and (b) a tampered
+      ciphertext fails decryption cleanly instead of silently producing a wrong-but-plausible key.
+    </p>
 
     <h3>"The crypto didn't break" and "the system is compromised" are both true</h3>
     <p>

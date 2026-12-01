@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Enroll one identity against the running CA (Act 3). Run on each party's own
+# machine — the private key is generated locally and never leaves.
+#   ./enroll Alice        ./enroll Bob
+# Names are case-sensitive: enroll exactly "Alice" and "Bob".
+set -euo pipefail
+root="$(cd "$(dirname "$0")" && pwd)"
+
+name="${1:-}"
+[ -n "$name" ] || { echo "usage: ./enroll <Name>   (e.g. ./enroll Alice)" >&2; exit 1; }
+
+CA_HOST=127.0.0.1
+CA_PORT=7001
+CERT_DIR=certs
+[ -f "$root/demo.conf" ] && source "$root/demo.conf"
+
+cp="$root/target/classes"
+[ -d "$cp" ] || { echo "target/classes not found - build first:  mvn -B -q clean package" >&2; exit 1; }
+cd "$root"
+exec java -cp "$cp" com.herrcult69.metm.Enroll "$name" "$CA_HOST" "$CA_PORT" "$CERT_DIR"

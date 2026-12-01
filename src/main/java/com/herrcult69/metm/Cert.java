@@ -14,11 +14,11 @@ import java.security.spec.X509EncodedKeySpec;
 import java.util.Base64;
 
 /**
- * Stage 4 (TotalFix): a name bound to an RSA public key, signed by {@link CertAuthority}.
+ * Act 3 (TotalFix): a name bound to an RSA public key, signed by {@link CertAuthority}.
  * Binds {@code name -> pubkey} the way a real X.509 certificate does, just with a minimal
  * custom wire format instead of ASN.1, since the point here is the signature-verification
- * concept (lecture slide 8.3.3 / 8.5.1), not interoperability with a real PKI stack. See
- * DESIGN.md, "Stage 4 - TotalFix".
+ * concept (lecture slide 8.3.3 / 8.5.1), not interoperability with a real PKI stack.
+ * See docs/ARCHITECTURE.md.
  *
  * Wire form (one line, used after a "CERT:" prefix): {@code name:base64(pubkey):base64(signature)}.
  * The signature covers {@code name + ":" + base64(pubkey)} - see {@link #signedData()}.
@@ -60,6 +60,51 @@ final class Cert {
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("malformed public key in certificate for " + name, e);
         }
+    }
+
+    /** A certificate signing request body: {@code name + ":" + base64(X.509 pubkey)}. Only the
+     *  public key crosses the wire to the CA; the private key never leaves the requester. */
+    static String csr(String name, PublicKey pub) {
+        return name + ":" + Base64.getEncoder().encodeToString(pub.getEncoded());
+    }
+
+    /** Rebuilds an RSA public key from a base64-encoded X.509 SubjectPublicKeyInfo.
+     *  @throws IllegalArgumentException if the base64 is malformed */
+    static PublicKey publicKeyFromBase64(String base64X509) {
+        try {
+            KeyFactory kf = KeyFactory.getInstance("RSA");
+            return kf.generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(base64X509)));
+        } catch (GeneralSecurityException e) {
+            // Bad base64 or bytes that are not an X.509 RSA key: that is malformed *input*
+            // (e.g. a hostile CSR), not an illegal program state, so callers can treat it like
+            // any other malformed request instead of it escaping as an unchecked crash.
+            throw new IllegalArgumentException("malformed public key", e);
+        }
+    }
+
+    /** Signs a CSR body ({@code name:base64pubkey}) with the CA's private key, returning a
+     *  CA-signed {@link Cert}. The CA sees only the requester's public key.
+     *  @throws IllegalArgumentException if {@code csrBody} is not {@code name:base64pubkey} */
+    static Cert signCsr(String csrBody, PrivateKey caPrivateKey) throws GeneralSecurityException {
+        String[] parts = csrBody.split(":", 2);
+        if (parts.length != 2) {
+            throw new IllegalArgumentException("malformed CSR (expected name:pubkey): " + csrBody);
+        }
+        return sign(parts[0], publicKeyFromBase64(parts[1]), caPrivateKey);
+    }
+
+    /** Returns {@code null} if {@code peerCert} is signed by the CA <em>and</em> its name is
+     *  exactly {@code expectedName}; otherwise a human-readable reason it must be rejected. A
+     *  valid CA signature alone is not enough: a certificate the CA signed for some other name
+     *  must not be accepted as the expected peer. */
+    static String validationError(Cert peerCert, String expectedName, PublicKey caPublicKey) {
+        if (!peerCert.verify(caPublicKey)) {
+            return "certificate for \"" + peerCert.name + "\" does not verify against the CA";
+        }
+        if (!peerCert.name.equals(expectedName)) {
+            return "certificate is for \"" + peerCert.name + "\", expected \"" + expectedName + "\"";
+        }
+        return null;
     }
 
     String serialize() {

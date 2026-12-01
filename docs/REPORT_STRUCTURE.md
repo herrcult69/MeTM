@@ -1,6 +1,6 @@
-# MeTM — Project Report Structure & 3-Person Work Split
+# MeTM — Project Report Structure & 4-Person Work Split
 
-A structured report outline and balanced division of work for **3 team members** covering all **4 Acts** of the **MeTM (Man-in-the-Middle Attack Simulation)** project.
+A structured report outline and balanced division of work for **4 team members** covering all **4 Acts** of the **MeTM (Man-in-the-Middle Attack Simulation)** project.
 
 ---
 
@@ -60,7 +60,7 @@ A structured report outline and balanced division of work for **3 team members**
 - **Authenticated Handshake (`TotalFixPeer`):**
   - Replaces bare `PUBKEY:` lines with `CERT:` lines; both peers verify the CA signature using `ca_public.key` before trusting the key.
 - **Defense Against `KexTrudy`:**
-  - Analyze Trudy's three options (forward real cert → cannot decrypt; send self-signed forged cert via `Cert.forge` → signature verification fails; forge CA signature → impossible without CA private key).
+  - Analyze Trudy's three options (forward real cert → cannot decrypt; send self-signed forged cert via `Cert.forge` → signature verification fails; forge CA signature → impossible without CA private key; present Alice's real cert to Bob → fails, she can't sign Bob's fresh nonce with Alice's private key).
 - **Evidence:** Screenshot of `CertAuthority` output and `*** CERT CHECK FAILED ***` aborting the connection before any session key is sent.
 
 ### Chapter 7: Evaluation, Residual Limitations & Conclusion
@@ -74,17 +74,18 @@ A structured report outline and balanced division of work for **3 team members**
 
 ---
 
-## 2. Balanced 3-Person Work Split
+## 2. Balanced 4-Person Work Split
 
 | Member | Chapters & Sections | Diagrams & Screenshots | Primary Repo References |
 | :--- | :--- | :--- | :--- |
 | **Member 1** | **Ch. 1** (Intro & Architecture)<br>**Ch. 2.1** (CIA, ARP, MITM)<br>**Ch. 3** (**Act 0** — Baseline) | 3-node architecture diagram; 4-stage ladder diagram; Wireshark TCP stream & Act 0 terminal screenshots (`/replace`, `/drop`, `/tobob`). | [`ARCHITECTURE.md`](ARCHITECTURE.md), [`acts/00-baseline.html`](acts/00-baseline.html) |
 | **Member 2** | **Ch. 2.2** (AES, HMAC, RSA)<br>**Ch. 4** (**Act 1** — AES+HMAC)<br>**Ch. 5** (**Act 2** — Handshake MITM) | Handshake substitution sequence diagram (`K_S` vs. `K_S'`); Act 1 screenshots (`*** TAMPER DETECTED ***`, `/replay`); Act 2 screenshots (`EAVESDROPPED`, `TAMPERED`). | [`acts/01-act1-crypto.html`](acts/01-act1-crypto.html), [`acts/02-act2-mitm.html`](acts/02-act2-mitm.html) |
-| **Member 3** | **Ch. 2.3** (PKI & CA)<br>**Ch. 6** (**Act 3** — TotalFix)<br>**Ch. 7** (Comparison, Limitations, Conclusion) + **Final Editing & Formatting** | Certificate signing/verification diagram; `CertAuthority` & `*** CERT CHECK FAILED ***` screenshots; master comparison table. | [`acts/03-act3-ca.html`](acts/03-act3-ca.html), [`REQUIREMENTS_MAP.md`](REQUIREMENTS_MAP.md), [`presentation-guide.html`](presentation-guide.html) |
+| **Member 3** | **Ch. 2.3** (PKI & CA)<br>**Ch. 6** (**Act 3** — TotalFix)<br>**Ch. 7** (Comparison, Limitations, Conclusion) | Certificate signing/verification diagram; `CertAuthority` & `*** CERT CHECK FAILED ***` screenshots; master comparison table. | [`acts/03-act3-ca.html`](acts/03-act3-ca.html), [`REQUIREMENTS_MAP.md`](REQUIREMENTS_MAP.md) |
+| **Member 4** | Live demo lab (VMs, ARP spoof, `iptables` redirect, CA enrollment)<br>Capturing every screenshot/transcript the chapters cite<br>**Final Editing & Formatting** | Network topology / VM diagram; ARP-table before/after screenshots; Wireshark captures for each act. | [`DEMO_MANUAL.md`](DEMO_MANUAL.md), [`presentation-guide.html`](presentation-guide.html) |
 
 ---
 
-## 3. Consistency Guidelines (When Merging All 3 Parts)
+## 3. Consistency Guidelines (When Merging All 4 Parts)
 
 1. **Use one running example across all 4 Acts:**
    - Example: Alice sends `"Transfer $100 to Bob"` and Trudy attempts to alter it to `"Transfer $9000 to Bob"`. This makes the contrast between Act 0 (modified silently), Act 1 (blocked by HMAC), Act 2 (modified silently again despite HMAC), and Act 3 (blocked at handshake) immediately clear.

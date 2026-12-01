@@ -16,22 +16,20 @@ don't guess class names or wire formats from memory, read the source.
 pom.xml
 src/main/java/com/herrcult69/metm/   - all Java sources, package com.herrcult69.metm
 src/test/java/...                    - tests, if/when added
-demo-act0.ps1 .. demo-act3.ps1        - one-click Windows demo launchers (project root)
+alice.ps1, bob, trudy, ca, enroll  - per-machine act wrappers (project root); config in demo.conf
 docs/
   ARCHITECTURE.md                    - codebase reference: start here
   REQUIREMENTS_MAP.md                - assignment requirement -> code/demo/slide mapping
   story/love-story.md                - non-technical narrative walkthrough
   acts/00-baseline.html .. 03-act3-ca.html  - one page per stage: attack, fix, lesson
   presentation-guide.html            - team roles, running order, Q&A bank
-  archive/                           - superseded docs, kept for history (DESIGN.md,
-                                        implementation-plan.md, IMPLEMENTATION.md, the
-                                        original project-plan PDF)
+  DEMO_MANUAL.md                     - VM/LAN setup + copy-paste run sheet for the live demo
+  START_HERE.md                      - onboarding for teammates: repo map, status, how to contribute
 ```
 
 Classes are named `<Stage><Role>` (`EncryptedAlice`, not `Alice_fix`) so that, sorted
 alphabetically, every class belonging to one stage sits together and the stages themselves sort
-in ladder order. See `docs/archive/DESIGN.md` ("Why these names") for the full rationale if
-you're ever tempted to rename something.
+in ladder order. See `docs/ARCHITECTURE.md` for the stage ladder before renaming anything.
 
 ## Building
 
@@ -49,29 +47,32 @@ separator differs by OS (`;` on Windows, `:` on Linux/macOS).
 
 ## Running
 
-Every demo is three processes started **in this exact order: Bob, then Trudy, then Alice.**
-Starting Alice first will hang the connection — there's no retry/backoff on her side.
+Every demo is three roles started **in this exact order: Bob, then Trudy, then Alice.** Starting
+Alice first will hang the connection — there's no retry/backoff on her side. Each machine runs one
+role through a wrapper that reads `demo.conf` (copied from `demo.conf.example`): `alice.ps1` on
+the Windows host, `bob` / `trudy` / `ca` / `enroll` (bash) on the Linux VMs — e.g. `./bob act2`,
+`./trudy act2`, `./alice.ps1 act2`. Alice always dials Bob's real `BOB_IP:BOB_PORT`; Trudy's 6000
+port is internal, reached via an `iptables` REDIRECT. The raw commands each wrapper runs:
 
 ```sh
 java -cp target/classes com.herrcult69.metm.KexBob 9000
-java -cp target/classes com.herrcult69.metm.KexTrudy 6000 127.0.0.1 9000
-java -cp target/classes com.herrcult69.metm.KexAlice 127.0.0.1 6000
+java -cp target/classes com.herrcult69.metm.KexTrudy 6000 <BOB_IP> 9000
+java -cp target/classes com.herrcult69.metm.KexAlice <BOB_IP> 9000
 ```
 
-On Windows, `demo-act0.ps1`..`demo-act3.ps1` automate this (see `README.md` section 3). Act 3
-needs `certs/` generated first via `CertAuthority` — `certs/` is `.gitignore`d and must never be
-committed (it holds private keys).
+Act 3 needs certs first: run `./ca` (server), then `./enroll Alice` / `./enroll Bob` (names are
+case-sensitive). `certs/` is `.gitignore`d and must never be committed (it holds private keys).
+Full demo-day runbook — VM/LAN setup, ARP spoof, REDIRECT, captures — is `docs/DEMO_MANUAL.md`.
 
 ## Conventions
 
 - New classes go under `src/main/java/com/herrcult69/metm/`; tests under `src/test/java/...`.
 - Never commit `target/` or `certs/` (already in `.gitignore`).
 - Follow the existing `<Stage><Role>` naming convention for any new stage or role; don't
-  introduce a different naming scheme without updating `docs/ARCHITECTURE.md` and
-  `docs/archive/DESIGN.md`'s rationale section to match.
-- `docs/archive/` holds superseded planning docs kept for history — treat them as read-only
-  background, not a thing to keep in sync. `docs/ARCHITECTURE.md` is the current source of truth
-  for anyone reading the project.
+  introduce a different naming scheme without updating `docs/ARCHITECTURE.md` to match.
+- `docs/ARCHITECTURE.md` is the current source of truth for anyone reading the project; the old
+  planning docs (DESIGN.md, IMPLEMENTATION.md, implementation-plan.md) are gone from the tree and
+  live only in git history.
 - A repo-specific `CLAUDE.md` exists for Claude Code sessions (build environment notes specific
   to this project's Windows/WSL setup) but is `.gitignore`d and not checked in — this file
   (`AGENTS.md`) is the one every agent and contributor sees.

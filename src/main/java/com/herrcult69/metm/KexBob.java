@@ -5,9 +5,8 @@ import java.net.ServerSocket;
 import java.net.Socket;
 
 /**
- * Stage 3 (Kex), Bob's side: accepts as before, but chats over {@link KexPeer} as the
- * responder - Bob listens for the peer's public key before sending his own. See DESIGN.md,
- * "Stage 3 - Kex".
+ * Act 2 (Kex), Bob's side: accepts as before, but chats over {@link KexPeer} as the
+ * responder - Bob listens for the peer's public key before sending his own. See docs/ARCHITECTURE.md.
  */
 public class KexBob {
     private static final String TAG = "Bob";

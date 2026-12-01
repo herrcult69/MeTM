@@ -8,10 +8,10 @@ import java.security.PrivateKey;
 import java.security.PublicKey;
 
 /**
- * Stage 4 (TotalFix), Bob's side: accepts as before, but chats over {@link TotalFixPeer} as the
+ * Act 3 (TotalFix), Bob's side: accepts as before, but chats over {@link TotalFixPeer} as the
  * responder, presenting a CA-signed certificate instead of a bare public key. Loads his own
  * certificate, private key, and the CA's public key from {@code certs/} (generate these first
- * with {@link CertAuthority}). See DESIGN.md, "Stage 4 - TotalFix".
+ * with {@link CertAuthority}). See docs/ARCHITECTURE.md.
  */
 public class TotalFixBob {
     private static final String TAG = "Bob";

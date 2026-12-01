@@ -9,11 +9,11 @@ import java.net.Socket;
 /**
  * Full-duplex line chat over one socket. No identity handshake, no IP check --
  * Alice always dials Bob's real IP and Bob accepts whoever connects. That
- * bare trust is exactly what Trudy's MITM attack exploits (see IMPLEMENTATION.md).
+ * bare trust is exactly what Trudy's MITM attack exploits (see docs/ARCHITECTURE.md).
  *
- * Exit codes (read by run-alice.ps1 / run-bob.ps1):
+ * Exit codes (for any wrapper script that wants to reconnect):
  *   0 = clean close (EOF END) - do not reconnect
- *   2 = dropped connection / I/O error - the wrapper SHOULD reconnect
+ *   2 = dropped connection / I/O error - a wrapper may reconnect
  */
 final class BarebonePeer {
     static final String END = "EOF END";

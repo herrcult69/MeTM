@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Certificate Authority enrollment server (Act 3). Run once, before enrolling, on
+# whichever machine demo.conf names as CA_HOST.
+#   ./ca
+set -euo pipefail
+root="$(cd "$(dirname "$0")" && pwd)"
+
+CA_PORT=7001
+CERT_DIR=certs
+[ -f "$root/demo.conf" ] && source "$root/demo.conf"
+
+cp="$root/target/classes"
+[ -d "$cp" ] || { echo "target/classes not found - build first:  mvn -B -q clean package" >&2; exit 1; }
+cd "$root"
+exec java -cp "$cp" com.herrcult69.metm.CertAuthority "$CA_PORT" "$CERT_DIR"

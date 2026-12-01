@@ -13,25 +13,25 @@ import java.security.KeyPairGenerator;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Stage 3 (Kex)'s core demo: Trudy intercepts the RSA key exchange between {@link KexAlice}
+ * Act 2 (Kex)'s core demo: Trudy intercepts the RSA key exchange between {@link KexAlice}
  * and {@link KexBob} and substitutes her own public key on both legs, ending up with two
  * independent session keys - one shared with Alice, one shared with Bob. She decrypts every
  * line from one side, can read or rewrite the plaintext, then re-encrypts it under the other
  * leg's key before forwarding. Both Alice and Bob believe they have a secure, authenticated
- * channel; in fact Trudy reads and can rewrite everything. See DESIGN.md, "Stage 3 - Kex".
+ * channel; in fact Trudy reads and can rewrite everything. See docs/ARCHITECTURE.md.
  *
  * This is exactly {@link BareboneTrudy}'s job (sit in the middle, read Alice's and Bob's
  * sockets, relay between them) but with a real key exchange to attack instead of a passphrase
  * to ignore - so unlike BareboneTrudy, this class cannot stay a dumb byte relay; it has to
  * complete two separate handshakes and decrypt/re-encrypt every line in both directions.
  *
- * Stage 4 (TotalFix) is the fix: once Alice and Bob verify each other's public key against a
+ * Act 3 (TotalFix) is the fix: once Alice and Bob verify each other's public key against a
  * CA signature before trusting it, this same substitution attack is rejected by whichever side
  * receives Trudy's unsigned/forged key, and the connection aborts instead of completing.
  *
  * This same class can be pointed at either stage. If the peer's first handshake line is
- * "PUBKEY:" (Stage 3), she runs the full substitution attack above. If it's "CERT:" instead
- * (Stage 4, {@link TotalFixPeer}), she has no CA private key to forge a certificate that
+ * "PUBKEY:" (Act 2), she runs the full substitution attack above. If it's "CERT:" instead
+ * (Act 3, {@link TotalFixPeer}), she has no CA private key to forge a certificate that
  * would actually verify - see {@link #attemptForgedCertAttack}, which demonstrates exactly
  * that failure instead of crashing on an unrecognized line.
  */
@@ -48,7 +48,7 @@ public class KexTrudy {
 
     public static void main(String[] args) throws IOException {
         int listenPort = args.length > 0 ? Integer.parseInt(args[0]) : 6000;   // iptables REDIRECTs here
-        String bobHost = args.length > 1 ? args[1] : "192.168.0.152";          // real Bob
+        String bobHost = args.length > 1 ? args[1] : DemoConfig.bobHost();      // real Bob
         int bobPort    = args.length > 2 ? Integer.parseInt(args[2]) : 9000;
 
         try (ServerSocket server = new ServerSocket(listenPort)) {
@@ -65,8 +65,8 @@ public class KexTrudy {
             BufferedReader fromBob   = new BufferedReader(new InputStreamReader(bob.getInputStream()));
 
             // Alice thinks she's completing a key exchange with Bob; really it's with us. Peek
-            // her first handshake line ourselves to tell which stage she's running: Stage 3
-            // (Kex) sends "PUBKEY:" and can be substitution-attacked; Stage 4 (TotalFix) sends
+            // her first handshake line ourselves to tell which stage she's running: Act 2
+            // (Kex) sends "PUBKEY:" and can be substitution-attacked; Act 3 (TotalFix) sends
             // "CERT:" instead, which we have no CA private key to forge convincingly.
             String aliceFirstLine = fromAlice.readLine();
             if (aliceFirstLine == null) {
@@ -116,11 +116,11 @@ public class KexTrudy {
     }
 
     /**
-     * Stage 4 (TotalFix) target detected: Alice sent a "CERT:" line instead of "PUBKEY:". Try
+     * Act 3 (TotalFix) target detected: Alice sent a "CERT:" line instead of "PUBKEY:". Try
      * the same substitution idea anyway - forge a certificate claiming to be "Bob" - and watch
      * it fail, because we have no CA private key to sign it with. The best we can do is sign
      * it with a key WE generated, which produces a syntactically valid but unverifiable
-     * certificate: exactly option 2 from DESIGN.md's "Trudy's three options, all failing".
+     * certificate: exactly option 2 of the options Trudy has against Act 3 (see docs/ARCHITECTURE.md).
      */
     private static void attemptForgedCertAttack(String aliceCertLine, BufferedReader fromAlice, PrintWriter toAlice) {
         try {
@@ -140,7 +140,7 @@ public class KexTrudy {
             String reply = fromAlice.readLine();
             if (reply == null) {
                 Log.info(TAG, "Alice closed the connection without completing the handshake - "
-                        + "certificate check failed on her end, as expected. Stage 4 (TotalFix) "
+                        + "certificate check failed on her end, as expected. Act 3 (TotalFix) "
                         + "blocks this attack.");
             } else {
                 Log.error(TAG, "unexpected reply from Alice: " + reply + " (forged cert may have been accepted!)");
