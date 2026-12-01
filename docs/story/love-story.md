@@ -29,14 +29,17 @@ Alice found out, the way people find out — not from Trudy, but from a sentence
 wrong, confident and wrong, like someone else had finished her thought for her. She and Bob did
 not change cafés. They changed the rules. Every message now went out sealed: locked in a box only
 the right key could open, and stamped besides, so that if the box arrived with so much as a
-scuff, Bob would know not to trust what was inside. The trick was the key itself — they didn't
-smuggle it in beforehand, didn't write it on a napkin passed under the table. They agreed on it
-out loud, over the very same wire Trudy still sat on, each of them trusting that whoever answered
-on the other end was who they thought it was. For the first time, Trudy's patient seat at the
+scuff, Bob would know not to trust what was inside. The key itself they settled the
+old-fashioned way: a phrase agreed in person, across a table Trudy wasn't sitting at, never once
+spoken over the wire. For the first time, Trudy's patient seat at the
 counter bought her nothing. She watched the boxes go by, sealed and stamped, and had no key to
 either.
 
 ## Chapter 3 — Two Faces
+
+A phrase whispered across a table only works for two people who can meet. So Alice and Bob
+stopped meeting: from now on they would agree on a fresh key out loud, over the wire itself, each
+trusting that whoever answered on the other end was who they thought it was.
 
 Trudy did not leave. She reconsidered the shape of the problem. If the lock was unbreakable, the
 lie didn't have to be about the room anymore — it could be about the introduction. The next time
