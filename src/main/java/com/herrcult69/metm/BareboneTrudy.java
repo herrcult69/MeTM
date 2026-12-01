@@ -29,7 +29,7 @@ public class BareboneTrudy {
 
     public static void main(String[] args) throws IOException {
         int listenPort = args.length > 0 ? Integer.parseInt(args[0]) : 6000;   // iptables REDIRECTs here
-        String bobHost = args.length > 1 ? args[1] : "192.168.0.152";          // real Bob
+        String bobHost = args.length > 1 ? args[1] : DemoConfig.bobHost();      // real Bob
         int bobPort    = args.length > 2 ? Integer.parseInt(args[2]) : 9000;
 
         try (ServerSocket server = new ServerSocket(listenPort)) {
