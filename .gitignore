@@ -41,3 +41,5 @@ docs/superpowers/
 docs/*.pdf
 docs/*.bak
 docs/*__Copy_*
+
+.DS_Store
