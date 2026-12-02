@@ -44,7 +44,7 @@ The old PDF has **not** been rebuilt. It still shows the old content until someo
 
 ---
 
-## Member 1 — Ch. 1 (Intro & Architecture), Ch. 2.1 (CIA, ARP, MITM), Ch. 3 (Act 0)
+## Member 1 — Ch. 1 (Intro & Architecture), Ch. 2 (Theory: 2.1–2.3), Ch. 7 (Evaluation, Limitations, Conclusion)
 
 **Report changes in your chapters**
 - **Ch. 1:**
@@ -53,8 +53,28 @@ The old PDF has **not** been rebuilt. It still shows the old content until someo
   - The roles text no longer says the launch order is mandatory. It now says Bob must be listening
     before Alice connects.
   - Alice dials Bob on 9000, and Trudy's 6000 is internal.
-- **Ch. 2.1:** unchanged.
-- **Ch. 3:**
+- **Ch. 2:**
+  - **2.1 & 2.2:** unchanged.
+  - **2.3:** "pre-signing certificates offline" is replaced by enrollment. Parties generate their
+    own keys and send a signing request, the CA signs it, and only `ca_public.key` is the trust
+    anchor.
+- **Ch. 7:**
+  - **Table 7.1:** Act 2 row C/I changed to N, with a new footnote; Act 3 row lists "Act 2 crypto"
+    plus the nonce/proof mutual authentication.
+  - **Limitations:** the replay item is now precise: **handshake** replay is blocked by the nonce,
+    but replaying a **single chat line** inside a session still works, because there are no
+    sequence numbers. New item, **"Enrollment trusts everyone"**: the CA vets nobody, and names are
+    case-sensitive. The conclusion is unchanged.
+
+**Still to do:** review the final figures and table consistency once Member 2 and Member 3 drop in
+the real demo captures.
+
+---
+
+## Member 2 — Ch. 3 (Act 0) & Ch. 4 (Act 1)
+
+**Report changes in your chapters**
+- **Ch. 3 (Act 0):**
   - The two long code listings (`BarebonePeer` and `BareboneTrudy`) were **removed** and replaced
     with a short prose description of the threads and the relay logic.
   - The port wording was fixed. "Alice connects to loopback port 6000" is gone.
@@ -62,84 +82,61 @@ The old PDF has **not** been rebuilt. It still shows the old content until someo
   - The transcript shows Bob logging the connection as coming from `192.168.136.30`, which is
     **Trudy's** address, because Trudy's relay opens the onward connection to Bob. This is good to
     point out in the defense.
-
-**Still to do:** replace the Act 0 transcript (marked TODO) and the Wireshark "Figure Placeholder"
-with real captures.
-
----
-
-## Member 2 — Ch. 2.2 (AES, HMAC, RSA), Ch. 4 (Act 1), Ch. 5 (Act 2)
-
-**Report changes in your chapters**
-- **Ch. 2.2:** unchanged.
-- **Ch. 4:**
+- **Ch. 4 (Act 1):**
   - The long `EncryptedPeer` listing was **removed**. One sentence now names the three routines:
     key derivation, encrypt-then-MAC, and verify-before-decrypt.
   - TODO markers were added above the made-up Base64 example and the tamper log. The console-logs
     "Figure Placeholder" is kept.
-- **Ch. 5:**
+
+**Defense points that changed**
+- **Act 1's weakness is key distribution.** The passphrase had to be agreed off the wire, which
+  doesn't scale to strangers. That is why Act 2 moves key agreement onto the wire.
+
+**Still to do:** real captures for the Act 0 transcript and Wireshark "Figure Placeholder", plus the
+Ch. 4 Base64 example, tamper log, and console figure.
+
+---
+
+## Member 3 — Ch. 5 (Act 2) & Ch. 6 (Act 3)
+
+You have the most changes (especially in Ch. 6).
+
+**Report changes in your chapters**
+- **Ch. 5 (Act 2):**
   - "Stage 3" became "Act 2".
   - Leg 1 now says Alice dials Bob on 9000 and the intercepted connection ends at Trudy's internal
     port 6000.
   - "Mandatory order" was removed.
   - The transcript uses demo-LAN addresses and is marked TODO.
   - "Ephemeral key pairs" became "per-session key pairs". The meaning is the same.
+- **Ch. 6 (Act 3):**
+  - The CA section was rewritten and renamed **"CA Enrollment and Certificate Format"**. It
+    describes the persistent CA server on port 7001 and the `Enroll` flow; every "ephemeral /
+    discarded / never on disk / offline" claim was removed.
+  - **New honesty caveat:** the CA checks nobody's identity when they enroll, so enrollment is a
+    trusted setup step. The certificates stop on-the-wire substitution and impersonation, but they
+    don't prove that whoever enrolled as "Bob" really is Bob.
+  - **Five-message handshake:** CERT (Alice), CERT (Bob), **NONCE** (Bob), SESSKEY (Alice),
+    **PROOF** (Alice signs the nonce and the encrypted key), including the name check and real log
+    lines.
+  - **Trudy now has four options**, all of which fail. The new **option 4** is "show Bob Alice's
+    real cert and pose as Alice". It fails because she can't sign Bob's fresh nonce. Replaying an
+    old handshake fails the same way.
+  - **Figure 6.1:** the CA box text and caption now describe enrollment (layout unchanged).
+  - **Table 6.1:** Authentication is **"Yes (given trusted enrollment)"** and described as mutual.
 
-**Defense points that changed**
-- **Act 1's weakness is key distribution.** The passphrase had to be agreed off the wire, which
-  doesn't scale to strangers. That is why Act 2 moves key agreement onto the wire.
-- **In the comparison table, Act 2 is now C = N and I = N**, no longer `Y*`. The crypto still works,
-  but Trudy holds **both** session keys, so in practice confidentiality and integrity are broken.
-  This now matches Table 5.1.
-
-**Still to do:** real captures for the Ch. 4 Base64 example, the Ch. 4 tamper log, the Ch. 4 console
-figure, and the Ch. 5 transcript.
-
----
-
-## Member 3 — Ch. 2.3 (PKI & CA), Ch. 6 (Act 3), Ch. 7 (Evaluation, Limitations, Conclusion)
-
-You have the most changes.
-
-**Report changes in your chapters**
-- **Ch. 2.3:** "pre-signing certificates offline" is replaced by enrollment. Parties generate their
-  own keys and send a signing request, the CA signs it, and only `ca_public.key` is the trust
-  anchor.
-- **Ch. 6: the CA section was rewritten.**
-  - It is renamed **"CA Enrollment and Certificate Format"**.
-  - It describes the persistent CA server on port 7001 and the `Enroll` flow.
-  - Every "ephemeral / discarded / never on disk / offline" claim was removed.
-- **Ch. 6: new honesty caveat.** The CA checks nobody's identity when they enroll, so enrollment is
-  a trusted setup step. The certificates stop on-the-wire substitution and impersonation, but they
-  don't prove that whoever enrolled as "Bob" really is Bob.
-- **Ch. 6: the handshake now has five messages:** CERT (Alice), CERT (Bob), **NONCE** (Bob),
-  SESSKEY (Alice), **PROOF** (Alice signs the nonce and the encrypted key). It includes the name
-  check and the real log lines.
-- **Ch. 6: Trudy now has four options**, all of which fail. The new **option 4** is "show Bob Alice's
-  real cert and pose as Alice". It fails because she can't sign Bob's fresh nonce. Replaying an old
-  handshake fails the same way.
-- **Ch. 6: Figure 6.1.** The CA box text and the caption now describe enrollment. The layout is
-  unchanged.
-- **Ch. 6: Table 6.1.** Authentication is **"Yes (given trusted enrollment)"** and is described as
-  mutual.
-- **Ch. 7: Table 7.1.**
-  - Act 2 row: C/I changed to N, with a new footnote.
-  - Act 3 row: "Act 2 crypto" plus the nonce/proof mutual authentication.
-- **Ch. 7: limitations.**
-  - The replay item is now precise: **handshake** replay is blocked by the nonce, but replaying a
-    **single chat line** inside a session still works, because there are no sequence numbers.
-  - New item, **"Enrollment trusts everyone"**: the CA vets nobody, and names are case-sensitive.
-  - The conclusion is unchanged.
-
-**Questions to prepare for**
+**Defense points & questions to prepare for**
+- **In Act 2's comparison table, C = N and I = N** (no longer `Y*`). The crypto still works, but
+  Trudy holds **both** session keys, so in practice confidentiality and integrity are broken. This
+  matches Table 5.1 and Table 7.1.
 - *"Why does Alice sign something but Bob doesn't?"* Alice encrypts the session key to Bob's
   verified public key, so only the real Bob can ever use it. Bob gets no such guarantee about Alice
   unless she proves she holds her private key.
 - *"Can Trudy just forward Alice's real certificate?"* It passes the certificate checks, but Trudy
   can't produce the nonce signature, so Bob aborts.
 
-**Still to do:** the Act 3 transcript (TODO). Its CA and Enroll lines are real code output, but the
-timestamps and the rest are illustrative.
+**Still to do:** real captures for the Act 2 transcript (TODO) and the Act 3 transcript (TODO — its
+CA and Enroll lines are real code output, but the timestamps and the rest are illustrative).
 
 ---
 
